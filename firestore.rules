@@ -1,0 +1,198 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidDateKey(key) {
+      return key is string && key.size() == 10 && key.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120));
+    }
+
+    function isValidSectionLayout(data, userId, sectionId) {
+      return data.userId == userId &&
+        data.sectionId == sectionId &&
+        data.sectionId is string && data.sectionId.size() >= 1 && data.sectionId.size() <= 40 &&
+        data.layoutJson is string && data.layoutJson.size() >= 2 && data.layoutJson.size() <= 50000;
+    }
+
+    function isValidActivityCategory(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.categoryType in ['WORK', 'GYM', 'SKINCARE', 'SKILL', 'PLANNING', 'CUSTOM'] &&
+        data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 9 &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        data.archived is bool;
+    }
+
+    function isValidActivityCheckIn(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.activityId) &&
+        isValidDateKey(data.dateKey) &&
+        data.status in ['COMPLETED', 'PARTIAL', 'MISSED', 'PENDING'] &&
+        (!('hours' in data) || ((data.hours is int || data.hours is float) && data.hours >= 0 && data.hours <= 24)) &&
+        (!('earnings' in data) || ((data.earnings is int || data.earnings is float) && data.earnings >= 0 && data.earnings <= 10000000)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+        (!('metricsJson' in data) || (data.metricsJson is string && data.metricsJson.size() <= 10000));
+    }
+
+    function isValidFinanceTransaction(data, userId) {
+      return data.userId == userId &&
+        data.type in ['INCOME', 'EXPENSE', 'SAVING'] &&
+        (data.amount is int || data.amount is float) && data.amount >= 0 && data.amount <= 100000000 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidDateKey(data.dateKey) &&
+        (!('linkedCheckinId' in data) || (data.linkedCheckinId is string && data.linkedCheckinId.size() <= 128)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000));
+    }
+
+    function isValidDiaryEntry(data, userId) {
+      return data.userId == userId &&
+        isValidDateKey(data.dateKey) &&
+        data.title is string && data.title.size() <= 160 &&
+        data.content is string && data.content.size() <= 50000 &&
+        data.mood is string && data.mood.size() >= 1 && data.mood.size() <= 30;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /layouts/{sectionId} {
+        allow get: if isOwner(userId) && isValidId(sectionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(sectionId) &&
+          incoming().keys().hasAll(['userId', 'sectionId', 'layoutJson', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'sectionId', 'layoutJson', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidSectionLayout(incoming(), userId, sectionId);
+        allow update: if isOwner(userId) && isValidId(sectionId) &&
+          isValidSectionLayout(incoming(), userId, sectionId) &&
+          incoming().userId == existing().userId &&
+          incoming().sectionId == existing().sectionId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['layoutJson', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(sectionId);
+      }
+
+      match /activities/{activityId} {
+        allow get: if isOwner(userId) && isValidId(activityId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(activityId) &&
+          incoming().keys().hasAll(['userId', 'name', 'categoryType', 'colorHex', 'iconKey', 'sortOrder', 'archived', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'categoryType', 'colorHex', 'iconKey', 'sortOrder', 'archived', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidActivityCategory(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(activityId) &&
+          isValidActivityCategory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'categoryType', 'colorHex', 'iconKey', 'sortOrder', 'archived', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(activityId);
+      }
+
+      match /checkins/{checkinId} {
+        allow get: if isOwner(userId) && isValidId(checkinId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(checkinId) &&
+          incoming().keys().hasAll(['userId', 'activityId', 'dateKey', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'activityId', 'dateKey', 'status', 'hours', 'earnings', 'notes', 'metricsJson', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidActivityCheckIn(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(checkinId) &&
+          isValidActivityCheckIn(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['activityId', 'dateKey', 'status', 'hours', 'earnings', 'notes', 'metricsJson', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(checkinId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId) && isValidId(transactionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(transactionId) &&
+          incoming().keys().hasAll(['userId', 'type', 'amount', 'category', 'title', 'dateKey', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'type', 'amount', 'category', 'title', 'dateKey', 'linkedCheckinId', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidFinanceTransaction(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(transactionId) &&
+          isValidFinanceTransaction(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['type', 'amount', 'category', 'title', 'dateKey', 'linkedCheckinId', 'notes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(transactionId);
+      }
+
+      match /diary/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+          incoming().keys().hasAll(['userId', 'dateKey', 'title', 'content', 'mood', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'dateKey', 'title', 'content', 'mood', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidDiaryEntry(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(entryId) &&
+          isValidDiaryEntry(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['dateKey', 'title', 'content', 'mood', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+  }
+}

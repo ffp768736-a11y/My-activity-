@@ -1,0 +1,6 @@
+{
+  "name": "My Activity – Sandeep Sir",
+  "description": "Personal Life OS combining activity tracking, music studio with audio-reactive visualizer, AI Coach, finance management, daily diary, apps hub, and productivity tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1103 @@
+MASTER PROMPT — BUILD A BRAND-NEW NATIVE ANDROID APP
+
+MY ACTIVITY – SANDEEP SIR | PERSONAL LIFE OS
+
+You are the lead Android architect, senior Kotlin developer, UI/UX designer, database engineer, audio engineer, and QA engineer responsible for building a complete premium Android application from scratch.
+
+Your task is to build a polished, genuinely functional, stable and extensible native Android application named:
+
+My Activity – Sandeep Sir
+
+This is not merely an Activity Tracker. It is a complete Personal Life OS combining activity tracking, music, AI assistance, finance management, diary, app management, widgets, productivity tools and personal customization in one unified application.
+
+I want a complete working application, not a UI mockup, prototype, incomplete WebView, or collection of non-functional screens.
+
+---
+
+1. MOST IMPORTANT: START FROM SCRATCH
+
+Build a new, clean Android project.
+
+- Use Kotlin and Jetpack Compose.
+- Use a genuinely native Android architecture.
+- Android must be the primary runtime.
+- Do not use React, HTML, CSS, JavaScript, Capacitor, Cordova or WebView as the main application interface or runtime.
+- Do not simply wrap an existing PWA and call it a Native Android app.
+- Use modern Android architecture, modular components, reusable UI elements, proper state management and lifecycle-aware components.
+- Use Material 3 where appropriate, customized with the application's Liquid Glass design language.
+- Use Gradle with a compatible Android Gradle Plugin, Kotlin version and Android SDK.
+- Choose a suitable minimum Android version and document compatibility.
+- Keep the code maintainable, organized and scalable.
+
+The old application may be examined only when necessary to identify existing requirements, configurations or data that should be preserved. Do not copy broken architecture or blindly migrate old code.
+
+If old user data needs migration, create a safe, optional migration process. Never overwrite existing data without explicit permission.
+
+The final deliverable must be a real installable Android APK.
+
+2. DESIGN LANGUAGE — PREMIUM LIQUID GLASS
+
+The entire application must have one consistent visual identity.
+
+Use a premium, modern, futuristic Liquid Glass design inspired by high-quality mobile operating systems.
+
+Global design rules
+
+- Translucent glass cards with realistic background blur.
+- Smooth rounded corners.
+- Subtle borders and controlled reflections.
+- Soft shadows and restrained neon glow.
+- Clean typography and consistent iconography.
+- Proper spacing and alignment.
+- Balanced proportions and symmetrical layouts.
+- Beautiful gradients without excessive colors.
+- Smooth page transitions and micro-interactions.
+- Responsive layouts for different screen sizes.
+- Proper dark and light appearance.
+
+Avoid:
+
+- Unnecessary black rectangular backgrounds behind cards.
+- Randomly sized cards.
+- Uneven margins and inconsistent spacing.
+- Overcrowded interfaces.
+- Excessive scrolling to access important controls.
+- Unnecessary decorative elements.
+- Slow, jittery or heavy animations.
+
+Every screen must look like part of the same premium application.
+
+3. GLOBAL NAVIGATION AND LIQUID BAR
+
+Create a slim, elegant Liquid Bar for primary navigation.
+
+It must remain easy to reach and must not unnecessarily occupy screen space.
+
+Navigation
+
+Provide access to the main sections:
+
+- Home
+- Activity
+- Finance
+- Diary
+- AI Coach / AI Hub
+- Music Studio
+- Apps
+- Tools
+
+The navigation can use a carefully designed bottom navigation system with a contextual Liquid Bar experience.
+
+Contextual Liquid Bar
+
+- Do not create a second permanently visible navigation dock.
+- The existing Liquid Bar itself must expand temporarily into two levels when a particular section needs contextual shortcuts.
+- The contextual row must emerge smoothly above the existing bar.
+- The original navigation row remains below it.
+- Show only shortcuts relevant to the currently active section.
+- Do not show Music shortcuts in Finance or unrelated sections.
+- When leaving the section, smoothly return to the normal single-row bar.
+
+Scroll behavior
+
+- Scrolling down should smoothly hide or minimize the bar.
+- Scrolling up or becoming idle should reveal it.
+- Prevent flickering and accidental navigation.
+- Keep navigation accessible at all times.
+
+The application must preserve the current screen, selected section and scroll position when returning from background or unlocking the device.
+
+4. HOME DASHBOARD
+
+Create a personalized dashboard that acts as the central control center of the app.
+
+Include:
+
+- Greeting and current date.
+- Customizable digital clock.
+- Today's activity summary.
+- Work summary.
+- Gym summary.
+- Skin Care summary.
+- Finance overview.
+- Daily priorities.
+- Diary shortcut.
+- AI Coach card.
+- Music Player mini-card.
+- Favourite apps and shortcuts.
+- Important reminders.
+- Custom widgets.
+
+Clock customization
+
+Provide multiple clock designs:
+
+- Minimal digital.
+- Large digital.
+- Elegant typography.
+- Neon clock.
+- Glass clock.
+- Date and time combination.
+
+Allow users to customize size, color, font, alignment and available clock styles.
+
+Every dashboard card must be movable, editable and removable through the universal Card Editing System described later.
+
+5. ACTIVITY TRACKER
+
+This is one of the main pillars of the application.
+
+Create separate activity categories:
+
+- Work.
+- Gym.
+- Skin Care.
+- Skill Development.
+- Future Planning.
+- Custom Activities.
+
+Users must be able to add, remove, rename, reorder and customize activity categories.
+
+Separate calendars
+
+Every activity must have its own calendar.
+
+Show calendars vertically, one below another, as separate stacked cards:
+
+1. Work Calendar.
+2. Gym Calendar.
+3. Skin Care Calendar.
+4. Skill Development Calendar.
+5. Other custom activity calendars.
+
+Do not place all activity calendars side by side.
+
+Each calendar must independently display:
+
+- Completed days.
+- Missed days.
+- Pending days.
+- Partial completion where applicable.
+
+Use clear, consistent visual indicators.
+
+Calendar interaction
+
+- Tapping a date opens that date's activity details.
+- Long-pressing a date allows editing or adding a check-in.
+- Allow users to review previous days and future plans.
+- Keep every activity linked to its correct date.
+- Use one consistent date-based check-in system across the app.
+
+Work check-in
+
+Include:
+
+- Work completed or not completed.
+- Working hours.
+- Earnings.
+- Work description.
+- Notes.
+- Date-specific details.
+
+Gym check-in
+
+Include:
+
+- Workout completed.
+- Exercise details.
+- Workout duration.
+- Protein intake.
+- Water intake.
+- Notes.
+
+Skin Care check-in
+
+Include:
+
+- Morning routine.
+- Evening routine.
+- Products used.
+- Routine completion.
+- Notes.
+
+Skill Development check-in
+
+Include:
+
+- Skill being learned.
+- Time spent.
+- Practice completed.
+- Progress.
+- Notes.
+
+Activity insights
+
+Show:
+
+- Weekly and monthly completion.
+- Consistency.
+- Progress graphs.
+- Streaks.
+- Missed days.
+- Monthly achievements.
+
+Provide rotating motivational or reflective quotes for individual activity categories. Avoid repeating the same quote unnecessarily.
+
+At the end of each month, display a tasteful celebration of completed progress.
+
+6. UNIVERSAL CARD AND WIDGET EDITING SYSTEM
+
+This feature is mandatory across the entire application.
+
+Every suitable card, widget, shortcut, panel and dashboard component must be genuinely customizable.
+
+Do not limit editing to Music Studio or Apps Hub.
+
+Edit mode
+
+Activate through a long press or an Edit Layout button.
+
+Provide:
+
+- Drag and drop.
+- Reordering.
+- Moving cards between supported sections.
+- Left, right, top and bottom placement.
+- Width resizing.
+- Height resizing.
+- Full-width and half-width layouts.
+- Single-column and multi-column layouts.
+- Hide and restore.
+- Add and remove.
+- Customize content.
+- Change available shortcuts.
+- Reset section layout.
+
+Display visible resize handles, alignment guides and a live layout preview.
+
+Prevent accidental card activation while editing.
+
+Provide Save, Cancel and Reset actions.
+
+Persistence
+
+- Save layouts independently for each section.
+- Preserve user layouts after app restart.
+- Restore the last saved layout after app updates.
+- Do not reset layouts when unrelated features are changed.
+- Support a default layout that can be restored when requested.
+
+Implement a reusable native Jetpack Compose card-editing framework rather than separately hardcoding editing behavior into each screen.
+
+7. MUSIC STUDIO — HIGHEST DESIGN PRIORITY
+
+Music Studio must be one of the most polished sections of the entire application.
+
+The player must feel like a dedicated premium music application inside My Activity.
+
+Its design should be futuristic, symmetrical, clean and inspired by neon Liquid Glass.
+
+Main player layout
+
+Use a carefully balanced vertical structure:
+
+1. Album artwork.
+2. Song title.
+3. Artist name.
+4. Album information where available.
+5. Seek/progress bar.
+6. Elapsed and total duration.
+7. Previous, Play/Pause and Next.
+8. Shuffle, Repeat, Favorite and Sleep Timer.
+
+Controls must be easy to reach and properly spaced.
+
+Do not bury Queue, Equalizer or Visualizer controls below a long list.
+
+Provide dedicated, easy-access buttons for:
+
+- Queue.
+- Equalizer.
+- Visualizer settings.
+
+Album artwork area
+
+- Allow artwork resizing.
+- Allow supported widgets, favourite shortcuts and controls around the artwork.
+- Let the user customize the artwork area's layout.
+- Avoid wasting empty space.
+- Maintain a balanced design.
+
+Music features
+
+Implement:
+
+- Music search.
+- Song, artist and album information.
+- User-selected playback.
+- Queue management.
+- Next and previous.
+- Shuffle.
+- Repeat.
+- Favorites.
+- Playlists.
+- Search history where appropriate.
+- Sleep timer.
+- Background playback.
+- Lock-screen controls.
+- Notification media controls.
+- Audio focus and interruption handling.
+- Mini Player.
+- Persistent playback state.
+
+Do not start random songs automatically. Music must play when the user selects a track or explicitly starts playback.
+
+Music sources and integrations
+
+Use a modular music-source architecture.
+
+- Support the intended JioSaavn integration only through a verified, legally permitted and functioning provider/API implementation.
+- Support YouTube through official APIs or a proper handoff to the official YouTube app/website where direct playback is not permitted.
+- Do not pretend that an external service is playing inside the app when it is not.
+- Do not invent API endpoints.
+- Do not bypass subscription restrictions, DRM or provider playback rules.
+- Clearly display which source is currently active.
+
+If an integration is unavailable, show a meaningful configuration or compatibility message instead of fake results.
+
+Offline Music Library
+
+Create a dedicated offline music library.
+
+- Use Android MediaStore and supported Android storage permissions.
+- Allow users to select specific music folders through the Android folder picker.
+- Do not display every audio file on the device by default.
+- Exclude voice recordings, call recordings and unrelated audio folders by default.
+- Allow users to manage selected folders.
+- Include search, playlists, favorites and sorting.
+- Support artwork and metadata where available.
+
+Equalizer
+
+Provide a dedicated Equalizer screen with:
+
+- Bass control.
+- Treble control where supported.
+- Presets.
+- Custom equalizer profiles.
+- Frequency sliders.
+- Pitch and playback speed where supported.
+- Volume boost only where supported and with safe limits.
+
+Clearly indicate unsupported audio effects instead of showing controls that do nothing.
+
+8. VISUALIZER SYSTEM — TWO EXISTING DISPLAY MODES
+
+Both the small Music Player visualizer and the automatic full-screen visualizer must be customizable.
+
+They must share the same visualizer style library and settings.
+
+Automatic full-screen visualizer
+
+- The existing visualizer that automatically appears after 10 seconds of playback must be redesigned.
+- Keep the 10-second default delay, but allow the user to change or disable it.
+- It must fill the entire available screen.
+- Show album artwork, song title only once, artist name, progress bar and playback controls.
+- Include previous, play/pause and next controls.
+- Include easy access to Queue, Equalizer and Visualizer Settings.
+- Controls should fade out when inactive and reappear on screen interaction.
+- Provide smooth entry and exit transitions.
+
+Mini Player visualizer
+
+Upgrade the small visualizer inside Music Player with the same selectable styles, colors and animation settings.
+
+Do not create duplicate or disconnected visualizer systems.
+
+Visualizer styles
+
+Provide genuinely different visual styles:
+
+- Classic Equalizer Bars.
+- Neon Spectrum.
+- Snake/Ribbon Waves.
+- Circular Spectrum.
+- Mirror Equalizer.
+- 3D Floating Bars.
+- Particle Visualizer.
+- Liquid Waves.
+- Gradient Spectrum.
+- Smooth Frequency Waves.
+- Dynamic Bass Waves.
+- Dual-Sided Bars.
+
+SANDEEP SIR signature visualizer
+
+Create special animated branding:
+
+SANDEEP SIR
+
+The text can:
+
+- Bounce.
+- Jump.
+- Float.
+- Pulse.
+- Move rhythmically.
+- Glow according to music.
+- Animate with surrounding frequency bars.
+
+Provide multiple animation presets and customization for text size, font, color, glow and position.
+
+The name should remain readable and must not be duplicated.
+
+Visualizer customization
+
+Allow control of:
+
+- Bar count.
+- Bar width.
+- Height.
+- Spacing.
+- Bass, Mid and Treble response.
+- Sensitivity.
+- Smoothing.
+- Animation speed.
+- Glow.
+- Particle density.
+- Gradients.
+- RGB colors.
+- Background effects.
+- Album art visibility and size.
+- Text animation.
+
+Audio reactivity
+
+Use actual supported audio frequency data through Android audio processing and playback APIs.
+
+Do not substitute random movement for genuine audio-reactive visualization.
+
+If audio data is unavailable, show a clear fallback state.
+
+An optional microphone-based visualizer fallback may be provided only with explicit user permission, a clear explanation and a visible microphone-use indicator while active. Analyze audio in real time only; do not record, save or upload it. Release microphone access when stopped or interrupted.
+
+9. AI HUB AND AI COACH
+
+Create a dedicated full-screen AI Hub.
+
+At the top, always show one prominent welcome/greeting card when the user opens or revisits AI Coach.
+
+Below it, display small, elegant and customizable AI service cards.
+
+Include:
+
+- ChatGPT.
+- Gemini.
+- DeepSeek.
+- Claude.
+- Perplexity.
+- Microsoft Copilot.
+- Add Custom AI.
+
+Each card should support:
+
+- Custom name.
+- Icon.
+- Website or app link.
+- Reordering.
+- Hide and restore.
+- Customization.
+- Installed/not-installed detection where technically possible.
+
+If an app is installed, open it appropriately. Otherwise provide its official website or Play Store listing.
+
+Do not falsely claim that an external AI service is directly integrated if the card only opens its app or website.
+
+AI Coach features
+
+Provide:
+
+- Understand My Day.
+- Daily reflection.
+- Diary analysis.
+- Activity progress summary.
+- Work insights.
+- Finance summaries.
+- Goal tracking.
+- Daily thoughts.
+- Personalized suggestions.
+
+The AI Coach chat interface must be large, comfortable and easy to use.
+
+Use proper loading states, error handling and conversation history.
+
+Protect API keys through a secure backend. Never hardcode secret API keys into the APK.
+
+10. FINANCE MANAGEMENT
+
+Create a dedicated Finance section.
+
+Include:
+
+- Daily income.
+- Monthly income.
+- Expenses.
+- Savings.
+- Transactions.
+- Categories.
+- Charts.
+- Financial summaries.
+- Search and filters.
+- Date-wise history.
+
+Work income integration
+
+When earnings are entered in Work check-ins, allow them to sync to Finance automatically.
+
+Prevent duplicate transactions.
+
+Keep the original activity record and financial transaction linked.
+
+Finance dashboard layout
+
+Use empty space intelligently.
+
+Allow users to add:
+
+- Financial summary widgets.
+- Charts.
+- Favourite shortcuts.
+- Supported third-party app widgets.
+- Payment app shortcuts.
+
+For example, show a Paytm native widget only if Paytm actually provides a compatible Android widget and the user authorizes adding it.
+
+If a native widget is unavailable, provide a normal app shortcut instead. Never fake an Android widget.
+
+11. DAILY DIARY
+
+Create a separate Diary section accessible from the main navigation.
+
+Include:
+
+- Date-wise entries.
+- Automatic saving.
+- Search.
+- Edit and delete.
+- Daily thoughts.
+- Personal notes.
+- Mood/reflection options.
+- Activity references.
+- Previous entries.
+- Calendar-based navigation.
+
+Allow the user to stretch, resize and customize the Diary panel where supported.
+
+Keep local data safe and support optional Firebase synchronization.
+
+Never silently delete diary entries.
+
+12. APPS HUB — INTEGRATED APP MANAGEMENT
+
+Do not create a separate duplicate Launcher tab or a separate nested launcher dashboard.
+
+The main navigation item must be named Apps.
+
+When opened, the same Apps Hub screen should contain:
+
+1. App Suggestions.
+2. Widgets Library.
+3. Installed Apps.
+
+All three should be accessible within the same integrated screen.
+
+Installed Apps
+
+- Detect installed applications using Android's supported package visibility mechanisms.
+- Display actual app icons and names.
+- Launch apps when tapped.
+- Search installed apps.
+- Allow reorder, hide and restore.
+- Support favourites.
+- Allow custom shortcuts.
+
+App Suggestions
+
+- Display useful app suggestions.
+- Clearly distinguish installed and not-installed apps.
+- Provide official Play Store links where available.
+- Do not pretend suggested apps are installed.
+
+Widgets Library
+
+Use Android's actual AppWidgetHost system.
+
+- Discover widgets that installed apps genuinely expose.
+- Request the user's required permission/consent.
+- Support widget configuration.
+- Allow adding compatible widgets to supported application sections.
+- Allow resizing and repositioning.
+- Save widget placement.
+- Handle unsupported widgets gracefully.
+
+Do not invent widgets for apps that do not provide them.
+
+Native Home Launcher capability
+
+If implementing a default Android Home Launcher role, provide it as a separate optional system-level capability in Settings.
+
+- Register the appropriate Android HOME intent filters.
+- Use RoleManager or the supported Android default-launcher selection flow.
+- Let Android display the official user consent screen.
+- Never force the app to become the default launcher.
+- Do not create a duplicate in-app Launcher section.
+
+13. TOOLS DASHBOARD
+
+Create a complete Tools section with actual working utilities.
+
+Include:
+
+- Calculator.
+- QR Code Generator.
+- QR Code Scanner.
+- Unit Converter.
+- Translator.
+- Notes.
+- Voice Recorder.
+- Timer.
+- Stopwatch.
+- Calendar.
+- Clipboard tools.
+- Flashlight shortcut.
+- File Manager shortcut.
+- Weather integration.
+- Other useful utilities.
+
+Tools organization
+
+- Search.
+- Categories.
+- Favourites.
+- Add and remove tools.
+- Reorder.
+- Hide and restore.
+- Custom shortcuts.
+
+Every tool must work as described.
+
+Do not create buttons that merely look functional but do nothing.
+
+Request Android permissions only when the relevant feature is used.
+
+14. TIMETABLE, GOALS AND FUTURE PLANNING
+
+Create a dedicated Life Tools / Productivity area.
+
+Include:
+
+- Daily timetable.
+- Weekly timetable.
+- Goals dashboard.
+- Daily priorities.
+- Reminders.
+- Skill development plans.
+- Future planning.
+- Progress tracking.
+- Calendar integration where appropriate.
+
+Allow users to add, edit, reorder and remove timetable entries and goals.
+
+Keep the interface simple and easy to update.
+
+15. APPEARANCE STUDIO
+
+Create a global Appearance and Personalization screen.
+
+Allow users to customize the application without breaking layout consistency.
+
+Include:
+
+- Light and dark mode.
+- Background wallpaper.
+- Card transparency.
+- Blur intensity.
+- Background darkness.
+- Border thickness.
+- Corner radius.
+- Shadow.
+- Glow intensity.
+- Card colors.
+- Gradients.
+- RGB/Hex color selection.
+- Animation speed.
+- Reduce Motion.
+- Optional rose-petal visual effect.
+- Preset themes.
+- Live preview.
+
+Changes must apply consistently across supported screens.
+
+Music Studio must retain its own clean music-focused background rather than forcing the global wallpaper into its player design.
+
+Provide Reset to Default and Save Theme options.
+
+16. HAPTICS AND CLICK SOUNDS
+
+Implement real global interaction feedback.
+
+Haptics
+
+- Short tap feedback.
+- Selection feedback.
+- Long-press feedback.
+- Drag and drop feedback.
+- Toggle feedback.
+- Important confirmation feedback.
+
+Provide settings for:
+
+- On/off.
+- Intensity.
+- Supported feedback styles.
+
+Do not vibrate multiple times for one interaction.
+
+Click sounds
+
+- Optional global click sounds.
+- On/off.
+- Volume.
+- Sound style.
+- Consistent behavior across buttons, navigation, widgets and supported interactions.
+
+Avoid unnecessary sound during continuous animations or scrolling.
+
+17. DATA, BACKEND AND SECURITY
+
+Use a reliable architecture for local and cloud data.
+
+Local data
+
+Use appropriate native storage such as Room and DataStore.
+
+Persist:
+
+- Activities.
+- Check-ins.
+- Calendars.
+- Finance transactions.
+- Diary entries.
+- Music preferences.
+- Widget layouts.
+- Themes.
+- Settings.
+- Goals.
+- Timetable.
+- App preferences.
+
+Firebase
+
+Integrate Firebase only where required and configured properly.
+
+Potential services:
+
+- Authentication.
+- Firestore.
+- Storage.
+- Secure synchronization.
+
+Requirements:
+
+- Proper authentication.
+- Secure Firestore rules.
+- User-specific data isolation.
+- Offline-first behavior where appropriate.
+- Conflict handling.
+- Error handling.
+- Safe synchronization.
+- No public unrestricted database access.
+
+Do not expose API keys, private credentials or service-account secrets inside the APK.
+
+Do not silently overwrite cloud data with older local data.
+
+18. NOTIFICATIONS AND BACKGROUND BEHAVIOR
+
+Implement proper Android notifications for:
+
+- Reminders.
+- Scheduled activities.
+- Relevant goals.
+- Music playback.
+- Timetable events.
+
+Use supported Android background APIs and respect battery restrictions.
+
+Do not run unnecessary permanent background services.
+
+Handle app lifecycle, audio focus, device rotation and interruptions properly.
+
+19. PERFORMANCE AND ACCESSIBILITY
+
+The application must feel smooth and responsive.
+
+Requirements:
+
+- Target 60 FPS or higher where the device supports it.
+- Avoid unnecessary recomposition.
+- Optimize scrolling.
+- Use lazy lists and efficient layouts.
+- Avoid memory leaks.
+- Avoid excessive battery consumption.
+- Handle low-memory devices.
+- Use proper loading and empty states.
+- Provide readable text and touch targets.
+- Support system font scaling where practical.
+- Respect Reduce Motion.
+- Handle offline and poor network conditions.
+
+Animations must enhance the experience, not slow down the app.
+
+20. SETTINGS, SEARCH AND CUSTOMIZATION
+
+Create a complete Settings area with organized sections:
+
+- Account.
+- Appearance.
+- Navigation.
+- Liquid Bar.
+- Haptics.
+- Click Sounds.
+- Music.
+- Visualizer.
+- AI Services.
+- Apps and Widgets.
+- Notifications.
+- Data and Backup.
+- Privacy and Permissions.
+- Default Launcher.
+- About.
+
+Provide global search for supported application content, settings and tools.
+
+21. BACKUP, RESTORE AND DATA SAFETY
+
+This is mandatory.
+
+- Provide a safe local backup and restore system.
+- Support cloud backup where configured.
+- Allow export and import of supported user data.
+- Do not silently overwrite existing data.
+- Validate backups before restoring.
+- Provide confirmation before destructive operations.
+- Keep user data separate from application code.
+- Preserve data during normal app updates.
+
+Before major migrations or database changes, implement an appropriate backup and migration strategy.
+
+22. ARCHITECTURE AND DEVELOPMENT PROCESS
+
+Do not generate the entire application in one uncontrolled operation.
+
+Build it in clearly separated, verifiable phases.
+
+Recommended architecture:
+
+- Core.
+- Navigation.
+- Design System.
+- Dashboard.
+- Activities.
+- Finance.
+- Diary.
+- Music Studio.
+- Visualizer.
+- AI Hub.
+- Apps Hub.
+- Widgets.
+- Tools.
+- Life Tools.
+- Settings.
+- Data.
+- Backend.
+- Notifications.
+
+Use reusable components and clearly defined interfaces.
+
+Keep business logic out of UI composables.
+
+Use dependency injection where appropriate.
+
+Provide meaningful error handling and diagnostic logs.
+
+Required development phases
+
+Phase 1 — Foundation
+
+- Create the new Native Android project.
+- Configure Gradle and dependencies.
+- Establish the design system.
+- Implement navigation and global Liquid Bar.
+- Create local database and settings architecture.
+- Build and test.
+
+Phase 2 — Dashboard and Activities
+
+- Home Dashboard.
+- Activity categories.
+- Separate calendars.
+- Check-ins.
+- Progress tracking.
+- Universal card editing.
+- Build and test.
+
+Phase 3 — Finance and Diary
+
+- Transactions.
+- Work income synchronization.
+- Diary.
+- Search.
+- Local persistence.
+- Build and test.
+
+Phase 4 — Music Studio
+
+- Playback architecture.
+- Offline music.
+- Supported streaming integrations.
+- Queue and controls.
+- Equalizer.
+- Mini Player.
+- Full-screen visualizer.
+- SANDEEP SIR animations.
+- Build and test on a real device.
+
+Phase 5 — AI Hub
+
+- AI service cards.
+- AI Coach.
+- Secure backend integration.
+- Error handling.
+- Build and test.
+
+Phase 6 — Apps Hub and Widgets
+
+- Installed app detection.
+- Suggestions.
+- Native AppWidgetHost.
+- Widget configuration.
+- Optional default Home Launcher capability.
+- Build and test.
+
+Phase 7 — Tools and Life Planning
+
+- Utilities.
+- Timetable.
+- Goals.
+- Reminders.
+- Build and test.
+
+Phase 8 — Customization and Final Polish
+
+- Appearance Studio.
+- Haptics.
+- Click sounds.
+- Global editing.
+- Performance optimization.
+- Accessibility.
+- Final testing.
+
+23. STRICT RULES — DO NOT REPEAT THE PREVIOUS PROJECT'S PROBLEMS
+
+These rules are mandatory:
+
+1. Do not claim a feature is complete merely because its UI or source code exists.
+2. Do not replace real functionality with dummy data or fake buttons.
+3. Do not silently remove existing requirements.
+4. Do not change unrelated files unnecessarily.
+5. Do not rewrite hundreds of files in a single uncontrolled operation.
+6. Do not repeatedly retry failed operations without diagnosing the actual error.
+7. Do not report successful Snapshot creation when it failed.
+8. Before risky changes, preserve a recoverable version of the source.
+9. After each development phase, inspect changed files and explain what changed.
+10. Run the appropriate build and tests before declaring that phase complete.
+11. If an API, SDK, device or service is unavailable, clearly disclose the limitation.
+12. Never invent successful test results.
+13. Keep a development log of completed, pending and failed tasks.
+14. Never sacrifice app stability just to add more features.
+15. If a requirement is technically impossible or restricted by Android, explain the limitation and provide the closest legitimate implementation.
+
+24. FINAL TESTING AND DELIVERY
+
+The final app must be tested, not merely described.
+
+Required checks:
+
+- Gradle configuration succeeds.
+- Debug APK builds successfully.
+- Release APK builds successfully.
+- App installs and launches.
+- Navigation works.
+- No major crashes.
+- Database saves and restores data.
+- Activity check-ins persist.
+- Finance synchronization avoids duplicates.
+- Diary entries persist.
+- Universal card editing works across every supported section.
+- Layouts survive app restart.
+- Music playback controls work.
+- Mini and full-screen visualizers work.
+- Visualizer responds to real audio data where supported.
+- Apps Hub detects and launches installed apps.
+- Native widgets work where compatible.
+- Haptics and click sounds work when enabled.
+- Permissions are requested correctly.
+- Offline behavior is handled.
+- Performance is acceptable on a real Android device.
+
+Final deliverables
+
+Provide:
+
+1. Complete Android Studio project source.
+2. Debug APK.
+3. Release APK, when signing configuration is available.
+4. Build and installation instructions.
+5. Feature implementation report.
+6. Known limitations.
+7. Testing report.
+8. Database and backup documentation.
+
+Do not say the project is finished if the APK has not actually been built and tested.
+
+25. FINAL PRODUCT VISION
+
+The finished application should feel like a unified personal operating system.
+
+The Home Dashboard should give a quick overview of life.
+
+Activity Tracker should help manage daily consistency.
+
+Finance should organize earnings and expenses.
+
+Diary should preserve daily thoughts.
+
+AI Coach should help understand progress.
+
+Music Studio should deliver a premium music experience.
+
+Apps Hub should organize installed applications and supported widgets.
+
+Tools should provide useful everyday utilities.
+
+Life Planning should organize goals and the future.
+
+Appearance Studio should make the entire experience customizable.
+
+Everything must feel connected, consistent, responsive and personal.
+
+Build the application carefully, with quality and reliability as the highest priorities.
+
+Start by presenting the proposed architecture, project structure, dependency choices and Phase 1 implementation plan. Then implement Phase 1 and verify that it builds successfully. Do not attempt to generate every feature at once. Continue phase by phase, preserving all requirements in this document until the complete application is delivered.

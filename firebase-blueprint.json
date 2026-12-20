@@ -1,0 +1,124 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and OS preferences metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Display name" },
+        "email": { "type": "string", "description": "Optional email address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "SectionLayout": {
+      "title": "SectionLayout",
+      "description": "Serialized Universal Card & Widget layout per section.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sectionId": { "type": "string" },
+        "layoutJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sectionId", "layoutJson", "createdAt", "updatedAt"]
+    },
+    "ActivityCategory": {
+      "title": "ActivityCategory",
+      "description": "User-customizable activity pillar (Work, Gym, Skin Care, Skill, Planning, Custom).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "categoryType": { "type": "string", "enum": ["WORK", "GYM", "SKINCARE", "SKILL", "PLANNING", "CUSTOM"] },
+        "colorHex": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "archived": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "categoryType", "colorHex", "iconKey", "sortOrder", "archived", "createdAt", "updatedAt"]
+    },
+    "ActivityCheckIn": {
+      "title": "ActivityCheckIn",
+      "description": "Date-linked check-in record for an activity category.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "activityId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["COMPLETED", "PARTIAL", "MISSED", "PENDING"] },
+        "hours": { "type": "number" },
+        "earnings": { "type": "number" },
+        "notes": { "type": "string" },
+        "metricsJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "activityId", "dateKey", "status", "createdAt", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Income, expense, or saving transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE", "SAVING"] },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "linkedCheckinId": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "category", "title", "dateKey", "createdAt", "updatedAt"]
+    },
+    "DiaryEntry": {
+      "title": "DiaryEntry",
+      "description": "Date-wise personal diary entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "mood": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "title", "content", "mood", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile root document"
+    },
+    "/users/{userId}/layouts/{sectionId}": {
+      "schema": { "$ref": "#/entities/SectionLayout" },
+      "description": "Saved card and widget layouts per section"
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ActivityCategory" },
+      "description": "User activity categories"
+    },
+    "/users/{userId}/checkins/{checkinId}": {
+      "schema": { "$ref": "#/entities/ActivityCheckIn" },
+      "description": "Date-based activity check-ins"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Financial transactions"
+    },
+    "/users/{userId}/diary/{entryId}": {
+      "schema": { "$ref": "#/entities/DiaryEntry" },
+      "description": "Personal daily diary entries"
+    }
+  }
+}

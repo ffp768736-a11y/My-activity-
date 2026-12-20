@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">My Activity – Sandeep Sir</string>
+    <string name="subtitle_personal_os">Personal Life OS</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="nav_open_settings">Open Settings</string>
+    <string name="nav_back">Navigate back</string>
+    <string name="nav_reveal_bar">Show navigation bar</string>
+    <string name="music_mic_active">Microphone live analysis active</string>
+    <string name="music_stop_mic">Stop microphone</string>
+    <string name="music_fullscreen_visualizer">Full-screen visualizer</string>
+    <string name="music_visualizer_settings">Visualizer settings</string>
+    <string name="music_open_queue">Open playback queue</string>
+</resources>
