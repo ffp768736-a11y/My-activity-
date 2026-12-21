@@ -84,8 +84,17 @@ jobs:
             if [ -f debug.keystore.base64 ]; then
               tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
             else
-              echo "::error::debug.keystore.base64 is missing from the repository root."
-              exit 1
+              echo "::warning::debug.keystore.base64 not found in repo root; generating a standard Android debug keystore for Debug APK only."
+              keytool -genkeypair \
+                -keystore debug.keystore \
+                -storetype PKCS12 \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
             fi
           fi
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null
