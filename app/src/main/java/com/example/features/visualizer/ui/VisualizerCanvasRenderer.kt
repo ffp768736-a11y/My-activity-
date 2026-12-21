@@ -471,7 +471,7 @@ private fun DrawScope.drawLiquidRiver(
             val bIdx = (t * (bands.size - 1)).toInt().coerceIn(0, bands.lastIndex.coerceAtLeast(0))
             val local = bands.getOrElse(bIdx) { 0f }
             val tide = sin(t * 5.2f + phase * (1.0f + idx * 0.32f) + idx * 1.1f) * 0.5f + 0.5f
-            val y = (baseY - tide * amp * (0.35f + local * 0.95f)).coerceIn(8f, size.height - 4f)
+            val y = (baseY - tide * amp * (0.35f + local * 0.95f)).coerceIn(8f, (size.height - 4f).coerceAtLeast(8f))
             fill.lineTo(x, y)
             if (i == 0) rim.moveTo(x, y) else rim.lineTo(x, y)
         }
@@ -720,7 +720,7 @@ private fun DrawScope.drawNeonSnake(
             val bandIdx = (t * (bands.size - 1)).toInt().coerceIn(0, bands.lastIndex.coerceAtLeast(0))
             val energy = bands.getOrElse(bandIdx) { 0f }
             val wave = sin(t * 9.5f + phase * (1.2f + idx * 0.3f) + offsetPhase)
-            val y = (midY + wave * (size.height * 0.045f + energy * ampScale * weight)).coerceIn(8f, size.height - 8f)
+            val y = (midY + wave * (size.height * 0.045f + energy * ampScale * weight)).coerceIn(8f, (size.height - 8f).coerceAtLeast(8f))
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             lastX = x
             lastY = y
@@ -774,8 +774,8 @@ private fun DrawScope.draw3DMirrorSpectrum(
     val barCount = count.coerceIn(16, 64)
     val midY = size.height * 0.50f
     val slotW = size.width / barCount
-    val gap = (slotW * 0.28f * spacingScale).coerceIn(1.5f, slotW * 0.65f)
-    val barW = ((slotW - gap) * widthScale).coerceIn(3f, slotW * 0.88f)
+    val gap = (slotW * 0.28f * spacingScale).coerceIn(1.5f, (slotW * 0.65f).coerceAtLeast(1.5f))
+    val barW = ((slotW - gap) * widthScale).coerceIn(3f, (slotW * 0.88f).coerceAtLeast(3f))
     val depth = (barW * 0.40f * depth3d).coerceIn(2f, 16f)
     val maxHalf = midY * 0.82f * heightScale
 
@@ -929,8 +929,9 @@ private fun DrawScope.drawOscilloscopeWave(
         val sample = wf[i]
         val bandIdx = (t * (spectrum.bands.size - 1)).toInt().coerceIn(0, spectrum.bands.lastIndex.coerceAtLeast(0))
         val band = spectrum.bands.getOrElse(bandIdx) { 0f }
-        val y1 = (midY + sample * amp + sin(t * 8f + phase) * (band * 24f)).coerceIn(6f, size.height - 6f)
-        val y2 = (midY - sample * amp * 0.68f - cos(t * 6f + phase) * (band * 18f)).coerceIn(6f, size.height - 6f)
+        val maxY = (size.height - 6f).coerceAtLeast(6f)
+        val y1 = (midY + sample * amp + sin(t * 8f + phase) * (band * 24f)).coerceIn(6f, maxY)
+        val y2 = (midY - sample * amp * 0.68f - cos(t * 6f + phase) * (band * 18f)).coerceIn(6f, maxY)
         if (i == 0) {
             path1.moveTo(x, y1)
             path2.moveTo(x, y2)
@@ -1139,7 +1140,7 @@ private fun DrawScope.drawElectricFlame(
         } else 1f
         val h = (raw * maxH * flicker).coerceAtLeast(size.height * 0.045f)
         val cx = i * slotW + slotW * 0.5f
-        val halfBase = (slotW * 0.44f * widthScale / spacingScale.coerceIn(0.6f, 1.5f)).coerceIn(3f, slotW * 0.72f)
+        val halfBase = (slotW * 0.44f * widthScale / spacingScale.coerceIn(0.6f, 1.5f)).coerceIn(3f, (slotW * 0.72f).coerceAtLeast(3f))
         val tipSway = sin(phase * 2.6f + i * 1.3f) * halfBase * 0.7f * spectrum.trebleEnergy
         val tipY = (baseY - h).coerceAtLeast(6f)
 

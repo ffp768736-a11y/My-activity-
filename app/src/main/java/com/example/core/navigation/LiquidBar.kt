@@ -593,7 +593,7 @@ fun ContextualLiquidBar(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                     contentPadding = PaddingValues(horizontal = 4.dp)
                                 ) {
-                                    items(sectionShortcuts, key = { "${animSection.key}_${it.id}" }) { shortcut ->
+                                    items(sectionShortcuts.distinctBy { it.id }, key = { "${animSection.key}_${it.id}" }) { shortcut ->
                                         Box(
                                             modifier = Modifier
                                                 .clip(CircleShape)
@@ -1293,30 +1293,33 @@ private fun LauncherLiquidBarVisualizerCanvas(
 
         if (style == LauncherBarVisualizerStyle.GLOWING_WAVE || style == LauncherBarVisualizerStyle.MINI_EQ_AND_WAVE) {
             val wf = spectrum.waveform
-            val pts = 40
-            val path = Path()
-            val amp = (h * 0.24f) * (0.35f + spectrum.overallEnergy * 1.15f)
-            val baseY = h * 0.72f
-            for (i in 0 until pts) {
-                val t = i.toFloat() / (pts - 1)
-                val wfIdx = (t * (wf.size - 1)).toInt().coerceIn(0, wf.lastIndex)
-                val bandIdx = (t * (bands.size - 1)).toInt().coerceIn(0, bands.lastIndex)
-                val sample = wf[wfIdx] * 0.65f + bands[bandIdx] * sin(t * PI.toFloat() * 4f) * 0.5f
-                val y = (baseY + sample * amp).coerceIn(4f, h - 4f)
-                val x = t * w
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (wf.isNotEmpty() && w > 2f && h > 8f) {
+                val pts = 40
+                val path = Path()
+                val amp = (h * 0.24f) * (0.35f + spectrum.overallEnergy * 1.15f)
+                val baseY = h * 0.72f
+                val maxY = (h - 4f).coerceAtLeast(4f)
+                for (i in 0 until pts) {
+                    val t = i.toFloat() / (pts - 1)
+                    val wfIdx = (t * (wf.size - 1)).toInt().coerceIn(0, wf.lastIndex)
+                    val bandIdx = (t * (bands.size - 1)).toInt().coerceIn(0, bands.lastIndex)
+                    val sample = wf[wfIdx] * 0.65f + bands[bandIdx] * sin(t * PI.toFloat() * 4f) * 0.5f
+                    val y = (baseY + sample * amp).coerceIn(4f, maxY)
+                    val x = t * w
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                drawPath(
+                    path = path,
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            primaryColor.copy(alpha = 0.55f * alphaScale),
+                            secondaryColor.copy(alpha = 0.65f * alphaScale),
+                            primaryColor.copy(alpha = 0.55f * alphaScale)
+                        )
+                    ),
+                    style = Stroke(width = (1.8f + spectrum.beatPulse * 1.8f).dp.toPx(), cap = StrokeCap.Round)
+                )
             }
-            drawPath(
-                path = path,
-                brush = Brush.horizontalGradient(
-                    listOf(
-                        primaryColor.copy(alpha = 0.55f * alphaScale),
-                        secondaryColor.copy(alpha = 0.65f * alphaScale),
-                        primaryColor.copy(alpha = 0.55f * alphaScale)
-                    )
-                ),
-                style = Stroke(width = (1.8f + spectrum.beatPulse * 1.8f).dp.toPx(), cap = StrokeCap.Round)
-            )
         }
     }
 }

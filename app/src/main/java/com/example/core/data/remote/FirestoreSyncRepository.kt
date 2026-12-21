@@ -46,24 +46,30 @@ data class RemoteSectionLayout(
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
-class FirestoreSyncRepository(private val db: FirebaseFirestore) {
+class FirestoreSyncRepository(private val db: FirebaseFirestore?) {
 
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        try {
+            FirebaseFirestore.getInstance(
+                context.applicationContext.getString(R.string.firestore_database_id)
+            )
+        } catch (_: Exception) {
+            null
+        }
     )
 
-    private val auth = Firebase.auth
+    private val auth
+        get() = safeFirebaseAuthOrNull()
 
     private fun requireUserId(): String {
-        return auth.currentUser?.uid
+        return auth?.currentUser?.uid
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
     }
 
     suspend fun ensureUserProfile(displayName: String, email: String?): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
-        val docRef = db.collection("users").document(uid)
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase is not configured"))
+        val uid = auth?.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
+        val docRef = firestore.collection("users").document(uid)
         return try {
             val snap = docRef.get().await()
             val safeName = displayName.trim().ifBlank { "Sandeep Sir" }.take(80)
@@ -95,10 +101,14 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     fun observeLayouts(): Flow<List<RemoteSectionLayout>> = flow {
+        val firestore = db ?: run {
+            emit(emptyList())
+            return@flow
+        }
         val uid = requireUserId()
         val path = "users/$uid/layouts"
         emitAll(
-            db.collection("users").document(uid).collection("layouts")
+            firestore.collection("users").document(uid).collection("layouts")
                 .snapshots()
                 .map { snapshot ->
                     snapshot.toObjects(
@@ -112,7 +122,7 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                    if (exceptionToLog != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -121,8 +131,9 @@ class FirestoreSyncRepository(private val db: FirebaseFirestore) {
     }
 
     suspend fun saveSectionLayout(sectionId: String, layoutJson: String): Result<Unit> {
-        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
-        val docRef = db.collection("users").document(uid).collection("layouts").document(sectionId)
+        val firestore = db ?: return Result.failure(IllegalStateException("Firebase is not configured"))
+        val uid = auth?.currentUser?.uid ?: return Result.failure(IllegalStateException("Unauthenticated"))
+        val docRef = firestore.collection("users").document(uid).collection("layouts").document(sectionId)
         return try {
             require(sectionId.matches(Regex("^[a-zA-Z0-9_\\-]{1,40}$"))) { "Invalid sectionId" }
             require(layoutJson.length in 2..50000) { "Layout JSON out of bounds" }

@@ -18,15 +18,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.data.remote.authStateFlow
+import com.example.core.data.remote.safeFirebaseAuthOrNull
 import com.example.core.feedback.FeedbackManager
 import com.example.core.feedback.LocalFeedbackManager
 import com.example.core.firebase.configureAppCheck
 import com.example.core.widgets.LocalWidgetHostManager
 import com.example.core.widgets.UniversalWidgetHostManager
 import com.example.features.shell.PersonalOsAppShell
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 
 class MainActivity : ComponentActivity() {
@@ -83,8 +83,10 @@ fun AppRoot(homePressCount: Int = 0) {
         }
     }
 
-    val currentUser by Firebase.auth.authStateFlow()
-        .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+    val firebaseAuth = remember { safeFirebaseAuthOrNull() }
+    val currentUserFlow = remember(firebaseAuth) { firebaseAuth?.authStateFlow() ?: flowOf(null) }
+    val currentUser by currentUserFlow
+        .collectAsStateWithLifecycle(initialValue = firebaseAuth?.currentUser)
 
     CompositionLocalProvider(
         LocalFeedbackManager provides feedbackManager,

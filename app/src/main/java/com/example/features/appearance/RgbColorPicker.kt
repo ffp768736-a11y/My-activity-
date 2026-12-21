@@ -286,7 +286,8 @@ private fun SpectrumColorBar(
                 cornerRadius = CornerRadius(radius, radius)
             )
             val thumbX = ((hue / 360f).coerceIn(0f, 1f)) * size.width
-            val thumbCenter = Offset(thumbX.coerceIn(radius, size.width - radius), size.height / 2f)
+            val maxX = (size.width - radius).coerceAtLeast(radius)
+            val thumbCenter = Offset(thumbX.coerceIn(radius, maxX), size.height / 2f)
             drawCircle(
                 color = Color.White,
                 radius = radius - 3f,

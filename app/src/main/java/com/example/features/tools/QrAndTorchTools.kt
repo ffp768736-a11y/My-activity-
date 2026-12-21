@@ -415,9 +415,15 @@ internal fun TorchToolCard(
                     }
                 }
             }
-            cameraManager.registerTorchCallback(callback, null)
+            val registered = runCatching {
+                cameraManager.registerTorchCallback(callback, null)
+            }.onFailure {
+                torchError = "Torch status unavailable"
+            }.isSuccess
             onDispose {
-                runCatching { cameraManager.unregisterTorchCallback(callback) }
+                if (registered) {
+                    runCatching { cameraManager.unregisterTorchCallback(callback) }
+                }
             }
         } else {
             onDispose {}

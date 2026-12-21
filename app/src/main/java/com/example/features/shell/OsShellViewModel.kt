@@ -260,8 +260,9 @@ class OsShellViewModel(
         updateLiquidBar { cfg ->
             val list = cfg.customFeatures.toMutableList()
             val idx = list.indexOfFirst { it.id == featureId }
+            if (idx < 0 || list.isEmpty()) return@updateLiquidBar cfg
             val target = (idx + delta).coerceIn(0, list.lastIndex)
-            if (idx >= 0 && target != idx) {
+            if (target != idx) {
                 val item = list.removeAt(idx)
                 list.add(target, item)
             }

@@ -478,8 +478,9 @@ fun rememberUniversalSectionController(
                     compareByDescending<PlacedWidgetEntity> { it.isPinned }.thenBy { it.sortOrder }
                 ).toMutableList()
                 val idx = sorted.indexOfFirst { it.id == target.id }
+                if (idx < 0 || sorted.isEmpty()) return@updateWidgets list
                 val dest = (idx + delta).coerceIn(0, sorted.lastIndex)
-                if (idx >= 0 && dest != idx) {
+                if (dest != idx) {
                     val moved = sorted.removeAt(idx)
                     sorted.add(dest, moved)
                     sorted.mapIndexed { i, item ->

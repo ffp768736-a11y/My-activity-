@@ -1,4 +1,4 @@
-name: Android Debug APK CI
+name: Android Debug & Release APK CI
 
 on:
   push:
@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
-    name: Build Debug APK
+  build-apks:
+    name: Build Debug & Signed Release APKs
     runs-on: ubuntu-latest
 
     steps:
@@ -79,22 +79,17 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
+
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
               tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
             else
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
+              echo "::error::debug.keystore.base64 is missing from the repository root."
+              exit 1
             fi
           fi
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null
+          echo "Debug keystore verified."
 
       - name: Check optional google-services.json
         shell: bash
@@ -106,20 +101,110 @@ jobs:
               printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
               echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
             else
-              echo "::warning::app/google-services.json is missing. Debug APK will still build, but Firebase Sign-In/Cloud features require uploading app/google-services.json or setting the GOOGLE_SERVICES_JSON repository secret."
+              echo "::warning::app/google-services.json is missing. The app will run safely in local-first mode, but Firebase Google Sign-In/Cloud/AI features require uploading app/google-services.json or setting the GOOGLE_SERVICES_JSON secret."
             fi
           fi
 
-      - name: Verify project build and unit tests
+      - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest --tests com.example.ExampleUnitTest --stacktrace
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        shell: bash
+        run: |
+          ./gradlew :app:assembleDebug --stacktrace
+          SRC="app/build/outputs/apk/debug/app-debug.apk"
+          DST="app/build/outputs/apk/debug/MyActivity-Debug.apk"
+          if [ ! -s "$SRC" ]; then
+            echo "::error::Expected Debug APK not found or empty at $SRC"
+            exit 1
+          fi
+          cp -f "$SRC" "$DST"
+          echo "Debug APK ready: $DST ($(stat -c%s "$DST") bytes)"
+          ls -lh "$DST"
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: MyActivity-Debug
+          path: app/build/outputs/apk/debug/MyActivity-Debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Validate and decode Release signing keystore from GitHub Secrets
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          MISSING=0
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "::error::Missing GitHub Secret: RELEASE_KEYSTORE_BASE64"
+            MISSING=1
+          fi
+          if [ -z "$RELEASE_STORE_PASSWORD" ]; then
+            echo "::error::Missing GitHub Secret: RELEASE_STORE_PASSWORD"
+            MISSING=1
+          fi
+          if [ -z "$RELEASE_KEY_PASSWORD" ]; then
+            echo "::error::Missing GitHub Secret: RELEASE_KEY_PASSWORD"
+            MISSING=1
+          fi
+          if [ "$MISSING" -ne 0 ]; then
+            echo "::error::Release APK requires real production signing secrets. Add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD in GitHub Settings -> Secrets and variables -> Actions. Generate a keystore with: keytool -genkeypair -v -keystore my-upload-key.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias upload"
+            exit 1
+          fi
+
+          RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/my-upload-key.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$RELEASE_KEYSTORE_FILE"
+          if [ ! -s "$RELEASE_KEYSTORE_FILE" ]; then
+            echo "::error::Decoded release keystore is empty. Verify RELEASE_KEYSTORE_BASE64."
+            exit 1
+          fi
+          keytool -list -keystore "$RELEASE_KEYSTORE_FILE" -storepass "$RELEASE_STORE_PASSWORD" -alias upload >/dev/null
+          echo "Production release keystore verified (alias: upload)."
+
+      - name: Build Signed Release APK
+        shell: bash
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease --stacktrace
+          SRC="app/build/outputs/apk/release/app-release.apk"
+          DST="app/build/outputs/apk/release/MyActivity-Release.apk"
+          if [ ! -s "$SRC" ]; then
+            echo "::error::Expected Release APK not found or empty at $SRC"
+            exit 1
+          fi
+          cp -f "$SRC" "$DST"
+          echo "Release APK ready: $DST ($(stat -c%s "$DST") bytes)"
+          ls -lh "$DST"
+
+      - name: Verify Release APK Signature
+        shell: bash
+        run: |
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ]; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/MyActivity-Release.apk
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyActivity-Release
+          path: app/build/outputs/apk/release/MyActivity-Release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up temporary release keystore
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/my-upload-key.jks"

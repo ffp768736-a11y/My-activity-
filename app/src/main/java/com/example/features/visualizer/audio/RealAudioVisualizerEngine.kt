@@ -38,12 +38,16 @@ class RealAudioVisualizerEngine(
     private var androidVisualizer: Visualizer? = null
     private var micJob: Job? = null
     private var audioRecord: AudioRecord? = null
+    @Volatile
+    private var micLoopActive: Boolean = false
 
     @Volatile
     private var currentSettings: VisualizerSettings = VisualizerSettings()
     private var smoothedBands: FloatArray = FloatArray(96)
+    @Volatile
     private var rollingBassAvg: Float = 0.05f
     private var activeAudioSessionId: Int = 0
+    @Volatile
     private var isPlaybackActive: Boolean = false
 
     fun hasRecordAudioPermission(): Boolean {
@@ -107,6 +111,14 @@ class RealAudioVisualizerEngine(
     private fun startPlaybackSessionVisualizer(sessionId: Int) {
         try {
             val captureSizes = Visualizer.getCaptureSizeRange()
+            if (captureSizes == null || captureSizes.size < 2) {
+                _spectrum.value = AudioSpectrumFrame(
+                    bands = List(currentSettings.barCount.coerceIn(16, 96)) { 0f },
+                    sourceStatus = AudioSourceStatus.UNAVAILABLE,
+                    statusDetail = "Audio FFT capture range unavailable on this device"
+                )
+                return
+            }
             val desiredCaptureSize = captureSizes[1].coerceAtMost(1024).coerceAtLeast(captureSizes[0])
             val vis = Visualizer(sessionId).apply {
                 captureSize = desiredCaptureSize
@@ -126,26 +138,30 @@ class RealAudioVisualizerEngine(
                             samplingRate: Int
                         ) {
                             if (fft == null || !isPlaybackActive) return
-                            val wf = ByteArray(desiredCaptureSize)
-                            val gotWave = try {
-                                visualizer?.getWaveForm(wf) == Visualizer.SUCCESS
-                            } catch (_: Exception) {
-                                false
+                            try {
+                                val wf = ByteArray(desiredCaptureSize)
+                                val gotWave = try {
+                                    visualizer?.getWaveForm(wf) == Visualizer.SUCCESS
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                val (frame, nextAvg) = FftProcessor.fromAndroidVisualizerFft(
+                                    fftBytes = fft,
+                                    waveformBytes = if (gotWave) wf else null,
+                                    settings = currentSettings,
+                                    previousBands = smoothedBands,
+                                    rollingBassAvg = rollingBassAvg,
+                                    sourceStatus = AudioSourceStatus.ACTIVE_PLAYBACK_FFT,
+                                    statusDetail = "Live Playback FFT (Session #$sessionId)"
+                                )
+                                rollingBassAvg = nextAvg
+                                frame.bands.forEachIndexed { idx, v ->
+                                    if (idx < smoothedBands.size) smoothedBands[idx] = v
+                                }
+                                _spectrum.value = frame
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Ignoring transient Visualizer FFT callback error", e)
                             }
-                            val (frame, nextAvg) = FftProcessor.fromAndroidVisualizerFft(
-                                fftBytes = fft,
-                                waveformBytes = if (gotWave) wf else null,
-                                settings = currentSettings,
-                                previousBands = smoothedBands,
-                                rollingBassAvg = rollingBassAvg,
-                                sourceStatus = AudioSourceStatus.ACTIVE_PLAYBACK_FFT,
-                                statusDetail = "Live Playback FFT (Session #$sessionId)"
-                            )
-                            rollingBassAvg = nextAvg
-                            frame.bands.forEachIndexed { idx, v ->
-                                if (idx < smoothedBands.size) smoothedBands[idx] = v
-                            }
-                            _spectrum.value = frame
                         }
                     },
                     Visualizer.getMaxCaptureRate().coerceAtMost(40_000),
@@ -221,26 +237,52 @@ class RealAudioVisualizerEngine(
 
             audioRecord = recorder
             recorder.startRecording()
+            micLoopActive = true
 
             micJob = scope.launch(Dispatchers.Default) {
                 val pcmBuffer = ShortArray(frameSize)
-                while (isActive && currentSettings.useMicrophoneMode) {
-                    val readCount = recorder.read(pcmBuffer, 0, frameSize)
-                    if (readCount > 0) {
-                        val (frame, nextAvg) = FftProcessor.fromMicrophonePcm(
-                            pcmSamples = pcmBuffer,
-                            sampleRate = sampleRate,
-                            settings = currentSettings,
-                            previousBands = smoothedBands,
-                            rollingBassAvg = rollingBassAvg
-                        )
-                        rollingBassAvg = nextAvg
-                        frame.bands.forEachIndexed { idx, v ->
-                            if (idx < smoothedBands.size) smoothedBands[idx] = v
+                try {
+                    while (isActive && micLoopActive && currentSettings.useMicrophoneMode) {
+                        val readCount = try {
+                            recorder.read(pcmBuffer, 0, frameSize)
+                        } catch (_: Exception) {
+                            break
                         }
-                        _spectrum.value = frame
-                    } else {
-                        delay(16L)
+                        if (readCount > 0) {
+                            val (frame, nextAvg) = FftProcessor.fromMicrophonePcm(
+                                pcmSamples = pcmBuffer,
+                                sampleRate = sampleRate,
+                                settings = currentSettings,
+                                previousBands = smoothedBands,
+                                rollingBassAvg = rollingBassAvg
+                            )
+                            rollingBassAvg = nextAvg
+                            frame.bands.forEachIndexed { idx, v ->
+                                if (idx < smoothedBands.size) smoothedBands[idx] = v
+                            }
+                            _spectrum.value = frame
+                        } else if (readCount < 0) {
+                            break
+                        } else {
+                            delay(16L)
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Microphone visualizer loop stopped due to error", e)
+                } finally {
+                    // Release exclusively inside the reader coroutine so release() never races with read()
+                    try {
+                        if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                            recorder.stop()
+                        }
+                    } catch (_: Exception) {
+                    }
+                    try {
+                        recorder.release()
+                    } catch (_: Exception) {
+                    }
+                    if (audioRecord === recorder) {
+                        audioRecord = null
                     }
                 }
             }
@@ -265,21 +307,26 @@ class RealAudioVisualizerEngine(
             androidVisualizer = null
         }
 
-        micJob?.cancel()
+        micLoopActive = false
+        val runningJob = micJob
         micJob = null
+        runningJob?.cancel()
 
         val rec = audioRecord
         audioRecord = null
         if (rec != null) {
             try {
+                // Calling stop() unblocks any in-flight read() cleanly; release() runs in micJob's finally block
                 if (rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
                     rec.stop()
                 }
             } catch (_: Exception) {
             }
-            try {
-                rec.release()
-            } catch (_: Exception) {
+            if (runningJob == null || !runningJob.isActive) {
+                try {
+                    rec.release()
+                } catch (_: Exception) {
+                }
             }
         }
     }

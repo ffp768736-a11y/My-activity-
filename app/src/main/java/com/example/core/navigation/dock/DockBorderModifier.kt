@@ -375,6 +375,7 @@ private fun Outline.toCachedPath(): Path = when (this) {
 
 private fun sampleCyclicColor(palette: List<Color>, position: Float): Color {
     if (palette.isEmpty()) return Color.Cyan
+    if (palette.size == 1) return palette.first()
     val wrapped = ((position % (palette.size - 1)) + (palette.size - 1)) % (palette.size - 1)
     val i0 = wrapped.toInt().coerceIn(0, palette.lastIndex)
     val i1 = (i0 + 1).coerceIn(0, palette.lastIndex)

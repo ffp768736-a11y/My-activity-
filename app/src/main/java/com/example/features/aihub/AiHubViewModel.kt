@@ -252,8 +252,9 @@ class AiHubViewModel(
         viewModelScope.launch {
             val current = uiState.value.services.map { it.entity }.sortedBy { it.sortOrder }.toMutableList()
             val idx = current.indexOfFirst { it.id == serviceId }
+            if (idx < 0 || current.isEmpty()) return@launch
             val dest = (idx + delta).coerceIn(0, current.lastIndex)
-            if (idx >= 0 && dest != idx) {
+            if (dest != idx) {
                 val moved = current.removeAt(idx)
                 current.add(dest, moved)
                 database.aiServiceDao().upsertAll(

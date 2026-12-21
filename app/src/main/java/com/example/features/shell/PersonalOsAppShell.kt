@@ -129,7 +129,11 @@ fun PersonalOsAppShell(
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
                 val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val db = try {
+                    FirebaseFirestore.getInstance(databaseId)
+                } catch (_: Exception) {
+                    null
+                }
                 OsShellViewModel(
                     currentUserId = currentUserId,
                     displayName = displayName,
