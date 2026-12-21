@@ -96,6 +96,20 @@ jobs:
           fi
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null
 
+      - name: Check optional google-services.json
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON secret."
+            else
+              echo "::warning::app/google-services.json is missing. Debug APK will still build, but Firebase Sign-In/Cloud features require uploading app/google-services.json or setting the GOOGLE_SERVICES_JSON repository secret."
+            fi
+          fi
+
       - name: Verify project build and unit tests
         run: ./gradlew :app:testDebugUnitTest --tests com.example.ExampleUnitTest --stacktrace
 
