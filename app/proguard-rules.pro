@@ -19,7 +19,7 @@
 # App entry points, Services, and Manifest-referenced components
 -keep public class com.example.MainActivity { *; }
 -keep public class com.example.features.music.playback.MusicPlaybackService { *; }
--keep public class com.example.features.music.external.ExternalMediaListenerService { *; }
+-keep public class com.example.features.music.nowplaying.ExternalMediaListenerService { *; }
 -keep public class * extends android.app.Service { *; }
 -keep public class * extends android.service.notification.NotificationListenerService { *; }
 
@@ -56,6 +56,10 @@
 }
 -if @kotlinx.serialization.Serializable class **
 -keep,includedescriptorclasses class <1>$$serializer { *; }
+-keepclassmembers enum com.example.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # Room Database & generated implementations
 -keep class * extends androidx.room.RoomDatabase { *; }

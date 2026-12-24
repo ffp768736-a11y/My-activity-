@@ -72,8 +72,10 @@ class NowPlayingRepository(private val context: Context) {
     }
 
     private fun isNotificationListenerEnabled(): Boolean {
-        return NotificationManagerCompat.getEnabledListenerPackages(context)
-            .contains(context.packageName)
+        return runCatching {
+            NotificationManagerCompat.getEnabledListenerPackages(context)
+                .contains(context.packageName)
+        }.getOrDefault(false)
     }
 
     fun checkNotificationAccess(): Boolean {
@@ -188,9 +190,11 @@ class NowPlayingRepository(private val context: Context) {
             ?: "External Player"
         val album = meta?.getString(MediaMetadata.METADATA_KEY_ALBUM).orEmpty()
         val duration = meta?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L
-        val art = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val art = listOfNotNull(
+            runCatching { meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) }.getOrNull(),
+            runCatching { meta?.getBitmap(MediaMetadata.METADATA_KEY_ART) }.getOrNull(),
+            runCatching { meta?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) }.getOrNull()
+        ).firstOrNull { !it.isRecycled }
         val artUri = meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
             ?.takeIf { it.isNotBlank() }
             ?: meta?.getString(MediaMetadata.METADATA_KEY_ART_URI)?.takeIf { it.isNotBlank() }
