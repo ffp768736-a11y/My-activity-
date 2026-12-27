@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build-apks:
-    name: Build Debug & Signed Release APKs
+    name: Build Debug & Release APKs (Shared Debug Signing)
     runs-on: ubuntu-latest
 
     steps:
@@ -75,7 +75,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare Gradle wrapper and debug keystore
+      - name: Prepare Gradle wrapper and shared debug signing keystore
         shell: bash
         run: |
           chmod +x gradlew
@@ -83,8 +83,9 @@ jobs:
           if [ ! -f debug.keystore ]; then
             if [ -f debug.keystore.base64 ]; then
               tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+              echo "Restored debug.keystore from debug.keystore.base64 (stable signing identity preserved across runs)."
             else
-              echo "::warning::debug.keystore.base64 not found in repo root; generating a standard Android debug keystore for Debug APK only."
+              echo "::warning::debug.keystore.base64 not found in repo root; generating a standard Android debug keystore for this run. Both Debug and Release APKs in this run will share the exact same key, but future runs without debug.keystore.base64 will get a new debug key."
               keytool -genkeypair \
                 -keystore debug.keystore \
                 -storetype PKCS12 \
@@ -98,7 +99,21 @@ jobs:
             fi
           fi
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey >/dev/null
-          echo "Debug keystore verified."
+          echo "Debug keystore verified (alias: androiddebugkey)."
+
+          # Clone the exact same debug key/certificate under alias "upload" in runner temp
+          # so app/build.gradle.kts's release signingConfig reuses the identical debug identity
+          # without modifying signingConfigs or requiring any secrets.
+          RELEASE_ALIAS_KS="$RUNNER_TEMP/release-from-debug.keystore"
+          cp -f debug.keystore "$RELEASE_ALIAS_KS"
+          keytool -changealias \
+            -keystore "$RELEASE_ALIAS_KS" \
+            -storepass android \
+            -alias androiddebugkey \
+            -destalias upload \
+            -keypass android
+          keytool -list -keystore "$RELEASE_ALIAS_KS" -storepass android -alias upload >/dev/null
+          echo "Release signing alias cloned from debug.keystore (identical key & certificate)."
 
       - name: Check optional google-services.json
         shell: bash
@@ -131,54 +146,12 @@ jobs:
           echo "Debug APK ready: $DST ($(stat -c%s "$DST") bytes)"
           ls -lh "$DST"
 
-      - name: Upload Debug APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: MyActivity-Debug
-          path: app/build/outputs/apk/debug/MyActivity-Debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Validate and decode Release signing keystore from GitHub Secrets
+      - name: Build Release APK (Signed with Debug Identity + R8)
         shell: bash
         env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: |
-          MISSING=0
-          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
-            echo "::error::Missing GitHub Secret: RELEASE_KEYSTORE_BASE64"
-            MISSING=1
-          fi
-          if [ -z "$RELEASE_STORE_PASSWORD" ]; then
-            echo "::error::Missing GitHub Secret: RELEASE_STORE_PASSWORD"
-            MISSING=1
-          fi
-          if [ -z "$RELEASE_KEY_PASSWORD" ]; then
-            echo "::error::Missing GitHub Secret: RELEASE_KEY_PASSWORD"
-            MISSING=1
-          fi
-          if [ "$MISSING" -ne 0 ]; then
-            echo "::error::Release APK requires real production signing secrets. Add RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD in GitHub Settings -> Secrets and variables -> Actions. Generate a keystore with: keytool -genkeypair -v -keystore my-upload-key.jks -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 -alias upload"
-            exit 1
-          fi
-
-          RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/my-upload-key.jks"
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$RELEASE_KEYSTORE_FILE"
-          if [ ! -s "$RELEASE_KEYSTORE_FILE" ]; then
-            echo "::error::Decoded release keystore is empty. Verify RELEASE_KEYSTORE_BASE64."
-            exit 1
-          fi
-          keytool -list -keystore "$RELEASE_KEYSTORE_FILE" -storepass "$RELEASE_STORE_PASSWORD" -alias upload >/dev/null
-          echo "Production release keystore verified (alias: upload)."
-
-      - name: Build Signed Release APK
-        shell: bash
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ runner.temp }}/release-from-debug.keystore
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
         run: |
           ./gradlew :app:assembleRelease --stacktrace
           SRC="app/build/outputs/apk/release/app-release.apk"
@@ -191,7 +164,7 @@ jobs:
           echo "Release APK ready: $DST ($(stat -c%s "$DST") bytes)"
           ls -lh "$DST"
 
-      - name: Verify Release APK Signature
+      - name: Verify Both APK Signatures Match Identically
         shell: bash
         run: |
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
@@ -202,7 +175,39 @@ jobs:
             echo "::error::apksigner not found under $ANDROID_HOME/build-tools"
             exit 1
           fi
-          "$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/MyActivity-Release.apk
+
+          echo "=== Verifying Debug APK Signature ==="
+          DEBUG_OUT="$("$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/debug/MyActivity-Debug.apk)"
+          echo "$DEBUG_OUT"
+
+          echo "=== Verifying Release APK Signature ==="
+          RELEASE_OUT="$("$APKSIGNER" verify --verbose --print-certs app/build/outputs/apk/release/MyActivity-Release.apk)"
+          echo "$RELEASE_OUT"
+
+          DEBUG_SHA256="$(echo "$DEBUG_OUT" | grep -m1 'certificate SHA-256 digest:' | awk '{print $NF}')"
+          RELEASE_SHA256="$(echo "$RELEASE_OUT" | grep -m1 'certificate SHA-256 digest:' | awk '{print $NF}')"
+
+          if [ -z "$DEBUG_SHA256" ] || [ -z "$RELEASE_SHA256" ]; then
+            echo "::error::Failed to extract SHA-256 certificate digest from apksigner output."
+            exit 1
+          fi
+
+          echo "Debug   SHA-256: $DEBUG_SHA256"
+          echo "Release SHA-256: $RELEASE_SHA256"
+
+          if [ "$DEBUG_SHA256" != "$RELEASE_SHA256" ]; then
+            echo "::error::Signing identity mismatch! Debug and Release APKs must share the exact same certificate."
+            exit 1
+          fi
+          echo "SUCCESS: Debug and Release APKs are verified with the IDENTICAL signing certificate."
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyActivity-Debug
+          path: app/build/outputs/apk/debug/MyActivity-Debug.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
@@ -212,8 +217,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Clean up temporary release keystore
+      - name: Clean up temporary cloned keystore
         if: always()
         shell: bash
         run: |
-          rm -f "$RUNNER_TEMP/my-upload-key.jks"
+          rm -f "$RUNNER_TEMP/release-from-debug.keystore"
