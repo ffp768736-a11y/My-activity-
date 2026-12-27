@@ -1,6 +1,5 @@
 package com.example.features.home
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,12 +17,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,11 +32,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -47,8 +46,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.data.local.db.PersonalOsDatabase
+import com.example.core.designsystem.AdaptiveExpandableCard
 import com.example.core.designsystem.LiquidGlassCard
 import com.example.core.designsystem.LiquidGlassPill
+import com.example.core.designsystem.LocalAdaptiveCardConfig
+import com.example.core.designsystem.parseHexColor
 import com.example.core.navigation.MainSection
 import com.example.core.widgets.SectionCustomizeToolbar
 import com.example.core.widgets.UniversalCardLayoutEngine
@@ -56,6 +58,7 @@ import com.example.core.widgets.UniversalCardLayoutItem
 import com.example.core.widgets.UniversalEditableCardHost
 import com.example.core.widgets.UniversalSectionWidgetsBlock
 import com.example.core.widgets.rememberUniversalSectionController
+import com.example.features.activity.activityCategoryIcon
 import com.example.features.aihub.computeGreetingForHour
 import com.example.features.diary.todayDateKey
 import com.example.features.shell.OsShellUiState
@@ -71,6 +74,7 @@ import java.util.Locale
 fun HomeDashboardScreen(
     uiState: OsShellUiState,
     onSelectSection: (MainSection) -> Unit,
+    onOpenFinance: () -> Unit,
     onOpenActivityCalendar: (String) -> Unit,
     onOpenAppearanceStudio: () -> Unit,
     onSyncLayout: () -> Unit,
@@ -78,6 +82,7 @@ fun HomeDashboardScreen(
 ) {
     val context = LocalContext.current
     val db = remember(context) { PersonalOsDatabase.getInstance(context) }
+    val adaptive = LocalAdaptiveCardConfig.current
 
     val todayKey = remember { todayDateKey() }
     val todayCheckIns by remember(uiState.userId, todayKey) {
@@ -131,20 +136,23 @@ fun HomeDashboardScreen(
         UniversalCardLayoutEngine.buildRows(sectionController.cardItems)
     }
 
+    var quickModulesExpanded by remember { mutableStateOf(true) }
+    var syncCardExpanded by remember { mutableStateOf(false) }
+
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
             modifier = Modifier
-                .widthIn(max = 680.dp)
+                .widthIn(max = 720.dp)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 148.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = adaptive.horizontalScreenPadding, end = adaptive.horizontalScreenPadding, top = 4.dp, bottom = 148.dp),
+            verticalArrangement = Arrangement.spacedBy(adaptive.sectionGap)
         ) {
-            if (!uiState.lastContextualMessage.isNullOrBlank()) {
+            if (uiState.preferences.banners.enabled && !uiState.lastContextualMessage.isNullOrBlank()) {
                 item {
-                    LiquidGlassCard(contentPadding = 12.dp) {
+                    LiquidGlassCard(contentPadding = 10.dp, cornerRadius = 16.dp) {
                         Text(
                             text = uiState.lastContextualMessage,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -167,7 +175,7 @@ fun HomeDashboardScreen(
             items(rows, key = { r -> r.joinToString("_") { it.id } }) { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(adaptive.sectionGap)
                 ) {
                     rowItems.forEach { cardSpec ->
                         Box(modifier = Modifier.weight(1f)) {
@@ -187,43 +195,69 @@ fun HomeDashboardScreen(
                             ) { title, minHeightMod ->
                                 when (cardSpec.id) {
                                     "home_clock" -> {
-                                        LiquidGlassCard(modifier = minHeightMod) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        LiquidGlassCard(
+                                            cornerRadius = (22f * adaptive.cornerRadiusScale).dp,
+                                            modifier = minHeightMod
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.SpaceBetween,
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text(
-                                                        text = "${greeting.emoji} ${greeting.greeting}",
-                                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        modifier = Modifier.weight(1f)
-                                                    )
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = "${greeting.emoji} ${greeting.greeting}",
+                                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = dateText,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        )
+                                                    }
                                                     OutlinedButton(
                                                         onClick = onOpenAppearanceStudio,
                                                         shape = CircleShape,
+                                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                                         modifier = Modifier.testTag("home_open_appearance_btn")
                                                     ) {
-                                                        Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                        Icon(Icons.Rounded.Palette, contentDescription = null, modifier = Modifier.size(15.dp))
                                                         Spacer(modifier = Modifier.width(4.dp))
-                                                        Text("Theme")
+                                                        Text("Theme", style = MaterialTheme.typography.labelMedium)
                                                     }
                                                 }
-                                                Text(
-                                                    text = timeText,
-                                                    style = MaterialTheme.typography.displayLarge.copy(
-                                                        fontFamily = JetBrainsMonoFontFamily,
-                                                        fontSize = if (uiState.preferences.clock.style == "LARGE") 46.sp else 36.sp
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.primary
-                                                )
-                                                Text(
-                                                    text = "$dateText • Style: ${uiState.preferences.clock.style}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.Bottom
+                                                ) {
+                                                    Text(
+                                                        text = timeText,
+                                                        style = MaterialTheme.typography.displayMedium.copy(
+                                                            fontFamily = JetBrainsMonoFontFamily,
+                                                            fontSize = when {
+                                                                uiState.preferences.clock.style == "LARGE" -> 40.sp
+                                                                adaptive.isCompactWidth -> 30.sp
+                                                                else -> 34.sp
+                                                            }
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                    Text(
+                                                        text = uiState.preferences.clock.style,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(bottom = 6.dp)
+                                                    )
+                                                }
+                                                FlowRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
                                                     listOf("GLASS", "NEON", "LARGE", "MINIMAL").forEach { style ->
                                                         LiquidGlassPill(
                                                             label = style,
@@ -237,26 +271,29 @@ fun HomeDashboardScreen(
                                     }
 
                                     "home_pulse" -> {
-                                        LiquidGlassCard(modifier = minHeightMod) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        LiquidGlassCard(
+                                            cornerRadius = (22f * adaptive.cornerRadiusScale).dp,
+                                            modifier = minHeightMod
+                                        ) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     HomeMetricTile(
-                                                        label = "Activities Today",
+                                                        label = "Activities",
                                                         value = "$completedToday/${uiState.categories.size}",
                                                         color = Color(0xFF34D399),
                                                         onClick = { onSelectSection(MainSection.ACTIVITY) },
                                                         modifier = Modifier.weight(1f)
                                                     )
                                                     HomeMetricTile(
-                                                        label = "Net Balance",
+                                                        label = "Balance",
                                                         value = "₹${balance.toInt()}",
                                                         color = Color(0xFF22D3EE),
-                                                        onClick = { onSelectSection(MainSection.FINANCE) },
+                                                        onClick = onOpenFinance,
                                                         modifier = Modifier.weight(1f)
                                                     )
                                                     HomeMetricTile(
-                                                        label = "Diary Today",
+                                                        label = "Diary",
                                                         value = todayDiary?.mood ?: "Write",
                                                         color = Color(0xFFFB7185),
                                                         onClick = { onSelectSection(MainSection.DIARY) },
@@ -267,11 +304,6 @@ fun HomeDashboardScreen(
                                                     val todayMap = remember(todayCheckIns) {
                                                         todayCheckIns.associateBy { it.activityId }
                                                     }
-                                                    Text(
-                                                        text = "Activity Calendars (Tap any pill)",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
                                                     FlowRow(
                                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -281,11 +313,11 @@ fun HomeDashboardScreen(
                                                             LiquidGlassPill(
                                                                 label = cat.name,
                                                                 selected = doneToday,
-                                                                accentColor = com.example.core.designsystem.parseHexColor(
+                                                                accentColor = parseHexColor(
                                                                     cat.colorHex,
                                                                     MaterialTheme.colorScheme.primary
                                                                 ),
-                                                                icon = com.example.features.activity.activityCategoryIcon(cat.categoryType),
+                                                                icon = activityCategoryIcon(cat.categoryType),
                                                                 onClick = { onOpenActivityCalendar(cat.id) },
                                                                 modifier = Modifier.testTag("home_activity_pill_${cat.categoryType}")
                                                             )
@@ -297,57 +329,68 @@ fun HomeDashboardScreen(
                                     }
 
                                     "home_quick_nav" -> {
-                                        LiquidGlassCard(modifier = minHeightMod) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                                FlowRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    MainSection.entries.filter { it != MainSection.HOME }.forEach { section ->
-                                                        LiquidGlassPill(
-                                                            label = section.label,
-                                                            selected = false,
-                                                            onClick = { onSelectSection(section) },
-                                                            icon = section.selectedIcon,
-                                                            modifier = Modifier.testTag("home_pillar_${section.key}")
-                                                        )
-                                                    }
+                                        AdaptiveExpandableCard(
+                                            title = title,
+                                            subtitle = "Navigate sections & pin Work/Personal apps",
+                                            expanded = quickModulesExpanded,
+                                            onToggleExpanded = { quickModulesExpanded = !quickModulesExpanded },
+                                            icon = Icons.Rounded.Widgets,
+                                            modifier = minHeightMod
+                                        ) {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                MainSection.entries.filter { it != MainSection.HOME }.forEach { section ->
                                                     LiquidGlassPill(
-                                                        label = "Appearance Studio",
+                                                        label = section.label,
                                                         selected = false,
-                                                        onClick = onOpenAppearanceStudio,
-                                                        icon = Icons.Rounded.AutoAwesome
+                                                        onClick = { onSelectSection(section) },
+                                                        icon = section.selectedIcon,
+                                                        modifier = Modifier.testTag("home_pillar_${section.key}")
                                                     )
                                                 }
+                                                LiquidGlassPill(
+                                                    label = "Appearance",
+                                                    selected = false,
+                                                    onClick = onOpenAppearanceStudio,
+                                                    icon = Icons.Rounded.AutoAwesome
+                                                )
+                                                LiquidGlassPill(
+                                                    label = "Pin App / Work",
+                                                    selected = false,
+                                                    onClick = sectionController.onOpenPicker,
+                                                    icon = Icons.Rounded.Widgets,
+                                                    modifier = Modifier.testTag("home_pin_work_app_pill")
+                                                )
                                             }
                                         }
                                     }
 
                                     "home_sync" -> {
-                                        LiquidGlassCard(modifier = minHeightMod) {
-                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    Icon(Icons.Rounded.CloudDone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                                }
+                                        AdaptiveExpandableCard(
+                                            title = title,
+                                            subtitle = uiState.syncStatusMessage,
+                                            expanded = syncCardExpanded,
+                                            onToggleExpanded = { syncCardExpanded = !syncCardExpanded },
+                                            icon = Icons.Rounded.CloudDone,
+                                            modifier = minHeightMod
+                                        ) {
+                                            if (!uiState.cloudError.isNullOrBlank()) {
                                                 Text(
-                                                    text = uiState.syncStatusMessage,
+                                                    uiState.cloudError,
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    color = MaterialTheme.colorScheme.error
                                                 )
-                                                if (!uiState.cloudError.isNullOrBlank()) {
-                                                    Text(uiState.cloudError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                                                }
-                                                Button(
-                                                    onClick = onSyncLayout,
-                                                    shape = CircleShape,
-                                                    modifier = Modifier.testTag("sync_layout_button")
-                                                ) {
-                                                    Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text("Sync Home Layout")
-                                                }
+                                            }
+                                            Button(
+                                                onClick = onSyncLayout,
+                                                shape = CircleShape,
+                                                modifier = Modifier.testTag("sync_layout_button")
+                                            ) {
+                                                Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Sync Home Layout")
                                             }
                                         }
                                     }
@@ -362,8 +405,8 @@ fun HomeDashboardScreen(
                 UniversalSectionWidgetsBlock(
                     controller = sectionController,
                     showEmptyDropSlot = false,
-                    emptyTitle = "Home Android Widgets & Shortcuts",
-                    emptySubtitle = "Pin your favorite live Android widgets or app shortcuts directly onto the Home Dashboard"
+                    emptyTitle = "Home Widgets, Personal & Work Apps",
+                    emptySubtitle = "Pin live Android widgets, Personal apps, or Work Profile shortcuts directly onto the Home Dashboard"
                 )
             }
         }
@@ -381,12 +424,25 @@ private fun HomeMetricTile(
     LiquidGlassCard(
         onClick = onClick,
         highlightColor = color,
+        cornerRadius = 16.dp,
         contentPadding = 10.dp,
         modifier = modifier
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                value,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

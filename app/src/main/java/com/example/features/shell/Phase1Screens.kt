@@ -406,8 +406,7 @@ fun SectionFoundationScreen(
 ) {
     val phaseInfo = when (section) {
         MainSection.ACTIVITY -> "Phase 2 will implement stacked vertical calendars for Work, Gym, Skin Care, Skill Development, Future Planning, custom categories, date-based check-ins, and insights."
-        MainSection.FINANCE -> "Phase 3 will implement daily/monthly income, expenses, savings, charts, and automatic duplicate-free Work earnings sync."
-        MainSection.DIARY -> "Phase 3 will implement auto-saving date-wise entries, mood tracking, activity links, calendar navigation, and search."
+        MainSection.DIARY -> "Journal, Finance & Dream Goals — auto-saving entries, financial records, mood tracking, and goals."
         MainSection.AI_HUB -> "Phase 5 will implement the welcome card, customizable AI app cards, and Gemini AI Coach via Firebase AI Logic."
         MainSection.MUSIC -> "Phase 4 will implement Neon Cyberpunk Music Studio, folder-filtered offline library, Media3 playback, Equalizer, Mini Player, and shared SANDEEP SIR visualizers."
         MainSection.APPS -> "Phase 6 will implement Installed Apps, App Suggestions, and native Android AppWidgetHost widgets inside Apps Hub."
@@ -791,6 +790,100 @@ fun FoundationSettingsScreen(
                             shape = CircleShape
                         ) {
                             Text("Reset to Default")
+                        }
+                    }
+                }
+            }
+
+            item {
+                LiquidGlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Adaptive Card Intelligence",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Automatically tunes card padding, spacing, and typography for your screen width. Switch between Compact and Comfortable density.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("COMPACT" to "Compact", "COMFORTABLE" to "Comfortable").forEach { (key, label) ->
+                                LiquidGlassPill(
+                                    label = label,
+                                    selected = prefs.cardDensityMode.equals(key, ignoreCase = true),
+                                    onClick = { viewModel.setCardDensityMode(key) },
+                                    modifier = Modifier.testTag("settings_density_${key.lowercase()}")
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                LiquidGlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "In-App Notification Banners",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Controls only this app's temporary top greeting & status banners. Android system notifications and Firebase alerts remain unaffected.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Show In-App Top Banners", style = MaterialTheme.typography.bodyLarge)
+                            Switch(
+                                checked = prefs.banners.enabled,
+                                onCheckedChange = {
+                                    feedback.toggle()
+                                    viewModel.setBannerEnabled(it)
+                                },
+                                modifier = Modifier.testTag("settings_banners_enabled_switch")
+                            )
+                        }
+                        if (prefs.banners.enabled) {
+                            Text(
+                                text = "Banner Duration (${String.format("%.1fs", prefs.banners.resolvedDurationMs() / 1000f)})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    "SHORT" to "Short (1.5s)",
+                                    "MEDIUM" to "Medium (2.6s)",
+                                    "LONG" to "Long (4.5s)",
+                                    "CUSTOM" to "Custom"
+                                ).forEach { (key, label) ->
+                                    LiquidGlassPill(
+                                        label = label,
+                                        selected = prefs.banners.durationMode.equals(key, ignoreCase = true),
+                                        onClick = { viewModel.setBannerDurationMode(key) },
+                                        modifier = Modifier.testTag("settings_banner_dur_${key.lowercase()}")
+                                    )
+                                }
+                            }
+                            if (prefs.banners.durationMode.equals("CUSTOM", ignoreCase = true)) {
+                                Slider(
+                                    value = prefs.banners.customDurationMs.toFloat().coerceIn(1000f, 10000f),
+                                    onValueChange = { viewModel.setBannerCustomDurationMs(it.toLong()) },
+                                    valueRange = 1000f..10000f
+                                )
+                            }
                         }
                     }
                 }

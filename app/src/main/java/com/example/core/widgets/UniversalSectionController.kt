@@ -29,7 +29,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.data.local.db.PersonalOsDatabase
 import com.example.core.data.local.db.PlacedWidgetEntity
 import com.example.core.data.local.db.SectionLayoutEntity
+import android.widget.Toast
 import com.example.features.launcher.InstalledAppItem
+import com.example.features.launcher.InstalledAppsRepository
+import com.example.features.launcher.WorkShortcutCodec
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -460,16 +463,19 @@ fun rememberUniversalSectionController(
         onAddAppShortcut = { app ->
             val zone = selectedPlacementZone
             showPicker = false
+            val encodedClass = if (app.isWorkProfile) {
+                WorkShortcutCodec.encode(app.userSerialNumber, app.activityClassName)
+            } else ""
             persistPlacedWidget(
                 appWidgetId = -1,
                 providerPackage = app.packageName,
-                providerClass = "",
+                providerClass = encodedClass,
                 label = app.label,
                 isShortcutOnly = true,
                 widthSpan = 1,
                 heightDp = 128,
                 placementZone = zone,
-                widgetKind = "SHORTCUT"
+                widgetKind = if (app.isWorkProfile) "WORK_SHORTCUT" else "SHORTCUT"
             )
         },
         onMoveWidget = { target, delta ->
@@ -664,8 +670,21 @@ fun UniversalSectionWidgetsBlock(
                         onRename = { renamingWidget = w },
                         onRemove = { controller.onRemoveWidget(w) },
                         onLaunchApp = {
-                            onLaunchWidgetPackage?.invoke(w.providerPackage)
-                            launchInstalledOrPlayStore(context, w.providerPackage)
+                            val workInfo = WorkShortcutCodec.decode(w.providerClass)
+                            if (workInfo != null) {
+                                val (ok, errMsg) = InstalledAppsRepository.launchProfileApp(
+                                    context = context,
+                                    packageName = w.providerPackage,
+                                    activityClassName = workInfo.second,
+                                    userSerialNumber = workInfo.first
+                                )
+                                if (!ok && !errMsg.isNullOrBlank()) {
+                                    Toast.makeText(context, errMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                onLaunchWidgetPackage?.invoke(w.providerPackage)
+                                launchInstalledOrPlayStore(context, w.providerPackage)
+                            }
                         },
                         onConfigureWidget = { controller.onConfigureWidget(w) },
                         onTogglePin = { controller.onToggleWidgetPin(w) },
@@ -692,8 +711,21 @@ fun UniversalSectionWidgetsBlock(
                                 onRename = { renamingWidget = w },
                                 onRemove = { controller.onRemoveWidget(w) },
                                 onLaunchApp = {
-                                    onLaunchWidgetPackage?.invoke(w.providerPackage)
-                                    launchInstalledOrPlayStore(context, w.providerPackage)
+                                    val workInfo = WorkShortcutCodec.decode(w.providerClass)
+                                    if (workInfo != null) {
+                                        val (ok, errMsg) = InstalledAppsRepository.launchProfileApp(
+                                            context = context,
+                                            packageName = w.providerPackage,
+                                            activityClassName = workInfo.second,
+                                            userSerialNumber = workInfo.first
+                                        )
+                                        if (!ok && !errMsg.isNullOrBlank()) {
+                                            Toast.makeText(context, errMsg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    } else {
+                                        onLaunchWidgetPackage?.invoke(w.providerPackage)
+                                        launchInstalledOrPlayStore(context, w.providerPackage)
+                                    }
                                 },
                                 onConfigureWidget = { controller.onConfigureWidget(w) },
                                 onTogglePin = { controller.onToggleWidgetPin(w) },

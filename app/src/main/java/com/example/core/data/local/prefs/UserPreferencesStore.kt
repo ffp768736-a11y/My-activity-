@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.core.designsystem.LiquidGlassConfig
@@ -28,11 +29,26 @@ data class ClockPreferences(
     val scale: Float = 1.0f
 )
 
+data class BannerPreferences(
+    val enabled: Boolean = true,
+    val durationMode: String = "MEDIUM", // SHORT, MEDIUM, LONG, CUSTOM
+    val customDurationMs: Long = 2600L
+) {
+    fun resolvedDurationMs(): Long = when (durationMode.uppercase()) {
+        "SHORT" -> 1500L
+        "LONG" -> 4500L
+        "CUSTOM" -> customDurationMs.coerceIn(1000L, 10000L)
+        else -> 2600L
+    }
+}
+
 data class AppUserPreferences(
     val appearance: LiquidGlassConfig = LiquidGlassConfig(),
     val feedback: FeedbackConfig = FeedbackConfig(),
     val navBar: LiquidBarConfig = LiquidBarConfig(),
     val clock: ClockPreferences = ClockPreferences(),
+    val banners: BannerPreferences = BannerPreferences(),
+    val cardDensityMode: String = "COMPACT",
     val recentAiThoughts: List<String> = emptyList(),
     val customFieldsSchemas: Map<String, List<String>> = emptyMap()
 )
@@ -77,6 +93,11 @@ class UserPreferencesStore(private val context: Context) {
 
         val RECENT_AI_THOUGHTS = stringPreferencesKey("recent_ai_thoughts")
         val ACTIVITY_CUSTOM_FIELDS_JSON = stringPreferencesKey("activity_custom_fields_json")
+
+        val BANNER_ENABLED = booleanPreferencesKey("banner_enabled")
+        val BANNER_DURATION_MODE = stringPreferencesKey("banner_duration_mode")
+        val BANNER_CUSTOM_DURATION_MS = longPreferencesKey("banner_custom_duration_ms")
+        val CARD_DENSITY_MODE = stringPreferencesKey("card_density_mode")
     }
 
     val preferencesFlow: Flow<AppUserPreferences> = context.personalOsDataStore.data
@@ -104,6 +125,12 @@ class UserPreferencesStore(private val context: Context) {
                     colorHex = prefs[Keys.CLOCK_COLOR] ?: "#22D3EE",
                     scale = prefs[Keys.CLOCK_SCALE] ?: 1.0f
                 ),
+                banners = BannerPreferences(
+                    enabled = prefs[Keys.BANNER_ENABLED] ?: true,
+                    durationMode = prefs[Keys.BANNER_DURATION_MODE] ?: "MEDIUM",
+                    customDurationMs = (prefs[Keys.BANNER_CUSTOM_DURATION_MS] ?: 2600L).coerceIn(1000L, 10000L)
+                ),
+                cardDensityMode = prefs[Keys.CARD_DENSITY_MODE] ?: "COMPACT",
                 recentAiThoughts = decodeStringList(prefs[Keys.RECENT_AI_THOUGHTS]),
                 customFieldsSchemas = decodeSchemaMap(prefs[Keys.ACTIVITY_CUSTOM_FIELDS_JSON])
             )
@@ -270,6 +297,25 @@ class UserPreferencesStore(private val context: Context) {
 
     suspend fun updateClockStyle(style: String) {
         context.personalOsDataStore.edit { it[Keys.CLOCK_STYLE] = style }
+    }
+
+    suspend fun updateBannerEnabled(enabled: Boolean) {
+        context.personalOsDataStore.edit { it[Keys.BANNER_ENABLED] = enabled }
+    }
+
+    suspend fun updateBannerDurationMode(mode: String) {
+        context.personalOsDataStore.edit { it[Keys.BANNER_DURATION_MODE] = mode.uppercase() }
+    }
+
+    suspend fun updateBannerCustomDurationMs(durationMs: Long) {
+        context.personalOsDataStore.edit {
+            it[Keys.BANNER_CUSTOM_DURATION_MS] = durationMs.coerceIn(1000L, 10000L)
+            it[Keys.BANNER_DURATION_MODE] = "CUSTOM"
+        }
+    }
+
+    suspend fun updateCardDensityMode(mode: String) {
+        context.personalOsDataStore.edit { it[Keys.CARD_DENSITY_MODE] = mode.uppercase() }
     }
 
     suspend fun resetAppearanceToDefault() {

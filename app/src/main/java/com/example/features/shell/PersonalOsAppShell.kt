@@ -60,6 +60,8 @@ import com.example.core.data.local.prefs.UserPreferencesStore
 import com.example.core.data.remote.FirestoreSyncRepository
 import com.example.core.data.remote.signOut
 import com.example.core.designsystem.LiquidGlassBackground
+import com.example.core.designsystem.LocalAdaptiveCardConfig
+import com.example.core.designsystem.rememberAdaptiveCardConfig
 import com.example.core.feedback.LocalFeedbackManager
 import com.example.core.navigation.AppRoute
 import com.example.core.navigation.ContextualLiquidBar
@@ -82,7 +84,6 @@ import com.example.features.appearance.AppearanceStudioScreen
 import com.example.features.diary.DiaryScreen
 import com.example.features.diary.DiaryViewModel
 import com.example.features.diary.todayDateKey
-import com.example.features.finance.FinanceScreen
 import com.example.features.finance.FinanceViewModel
 import com.example.features.home.HomeDashboardScreen
 import com.example.features.launcher.AppsHubScreen
@@ -303,6 +304,7 @@ fun PersonalOsAppShell(
     var torchEnabled by remember { mutableStateOf(false) }
 
     var pendingActivityFocus by remember { mutableStateOf<String?>(null) }
+    var pendingOpenFinanceInDiary by remember { mutableStateOf(false) }
     var pendingFinanceAction by remember { mutableStateOf<String?>(null) }
     var pendingAiPreset by remember { mutableStateOf<String?>(null) }
     var pendingToolsFocus by remember { mutableStateOf<String?>(null) }
@@ -389,6 +391,7 @@ fun PersonalOsAppShell(
     val scrollState = rememberLiquidBarScrollState(
         autoHideEnabled = barCfg.autoHideOnScroll,
         swipeSensitivity = barCfg.scrollHideSensitivity,
+        autoHideShowDelayMs = barCfg.autoHideShowDelayMs,
         isContextualExpanded = contextualExpanded && barCfg.contextualRowEnabled,
         onCollapseContextualFirst = { contextualExpanded = false }
     )
@@ -518,9 +521,22 @@ fun PersonalOsAppShell(
                     activityViewModel.openCalendarForCategory(catId, todayDateKey())
                 }
             }
-            "fin_income" -> pendingFinanceAction = "ADD_INCOME"
-            "fin_expense" -> pendingFinanceAction = "ADD_EXPENSE"
-            "fin_sync" -> pendingFinanceAction = "SYNC_WORK"
+            "diary_finance" -> {
+                pendingOpenFinanceInDiary = true
+                navigateToSection(MainSection.DIARY)
+            }
+            "fin_income" -> {
+                pendingFinanceAction = "ADD_INCOME"
+                navigateToSection(MainSection.DIARY)
+            }
+            "fin_expense" -> {
+                pendingFinanceAction = "ADD_EXPENSE"
+                navigateToSection(MainSection.DIARY)
+            }
+            "fin_sync" -> {
+                pendingFinanceAction = "SYNC_WORK"
+                navigateToSection(MainSection.DIARY)
+            }
             "diary_today" -> {
                 diaryViewModel.setShowDreamGoalsSection(false)
                 diaryViewModel.selectDate(todayDateKey())
@@ -640,9 +656,10 @@ fun PersonalOsAppShell(
             )
         )
     }
-    var showTransientGreeting by remember { mutableStateOf(true) }
-    LaunchedEffect(activeSection, activeActivityCategoryType, isSettingsOpen, musicState.isFullscreenVisualizerOpen) {
-        if (!isSettingsOpen && !musicState.isFullscreenVisualizerOpen) {
+    val bannerPrefs = uiState.preferences.banners
+    var showTransientGreeting by remember { mutableStateOf(bannerPrefs.enabled) }
+    LaunchedEffect(activeSection, activeActivityCategoryType, isSettingsOpen, musicState.isFullscreenVisualizerOpen, bannerPrefs.enabled, bannerPrefs.durationMode, bannerPrefs.customDurationMs) {
+        if (bannerPrefs.enabled && !isSettingsOpen && !musicState.isFullscreenVisualizerOpen) {
             val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
             greetingStrip = DynamicGreetingEngine.nextGreeting(
                 section = activeSection,
@@ -651,7 +668,7 @@ fun PersonalOsAppShell(
                 previousPrimaryText = greetingStrip.primaryText
             )
             showTransientGreeting = true
-            delay(2600L)
+            delay(bannerPrefs.resolvedDurationMs())
             showTransientGreeting = false
         } else {
             showTransientGreeting = false
@@ -660,7 +677,7 @@ fun PersonalOsAppShell(
 
     MyActivityTheme(config = uiState.preferences.appearance) {
         LiquidGlassBackground {
-            Box(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .pointerInput(musicViewModel) {
@@ -681,6 +698,14 @@ fun PersonalOsAppShell(
                     }
                     .nestedScroll(scrollState.nestedScrollConnection)
             ) {
+                val adaptiveCardConfig = rememberAdaptiveCardConfig(
+                    densityKey = uiState.preferences.cardDensityMode,
+                    availableWidthDp = maxWidth.value
+                )
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalAdaptiveCardConfig provides adaptiveCardConfig
+                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 NavHost(
                     navController = navController,
                     startDestination = AppRoute.Home,
@@ -706,6 +731,10 @@ fun PersonalOsAppShell(
                                 MainSection.HOME -> HomeDashboardScreen(
                                     uiState = uiState,
                                     onSelectSection = ::navigateToSection,
+                                    onOpenFinance = {
+                                        pendingOpenFinanceInDiary = true
+                                        navigateToSection(MainSection.DIARY)
+                                    },
                                     onOpenActivityCalendar = { categoryId ->
                                         activityViewModel.openCalendarForCategory(categoryId, todayDateKey())
                                     },
@@ -720,12 +749,14 @@ fun PersonalOsAppShell(
                                     quickFocusCategoryType = pendingActivityFocus,
                                     onConsumeQuickFocus = { pendingActivityFocus = null }
                                 )
-                                MainSection.FINANCE -> FinanceScreen(
-                                    viewModel = financeViewModel,
-                                    quickTriggerAction = pendingFinanceAction,
-                                    onConsumeQuickAction = { pendingFinanceAction = null }
+                                MainSection.DIARY -> DiaryScreen(
+                                    viewModel = diaryViewModel,
+                                    financeViewModel = financeViewModel,
+                                    openFinanceRequest = pendingOpenFinanceInDiary,
+                                    onConsumeOpenFinance = { pendingOpenFinanceInDiary = false },
+                                    quickFinanceAction = pendingFinanceAction,
+                                    onConsumeQuickFinanceAction = { pendingFinanceAction = null }
                                 )
-                                MainSection.DIARY -> DiaryScreen(viewModel = diaryViewModel)
                                 MainSection.AI_HUB -> AiHubScreen(
                                     viewModel = aiHubViewModel,
                                     quickTriggerPreset = pendingAiPreset,
@@ -1055,6 +1086,8 @@ fun PersonalOsAppShell(
                         onDismiss = { activityViewModel.closeCalendar() }
                     )
                 }
+            }
+        }
             }
         }
     }

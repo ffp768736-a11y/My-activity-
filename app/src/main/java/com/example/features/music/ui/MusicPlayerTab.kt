@@ -334,7 +334,68 @@ fun MusicPlayerTab(
                 }
             }
 
-            items(moduleRows, key = { it.id }) { rowChunk ->
+            if (!layout.editMode) {
+                item(key = "music_compact_unified_player") {
+                    CompactUnifiedMusicPlayerCard(
+                        resolved = resolved,
+                        internalTrack = track,
+                        playback = playback,
+                        hasBothSources = hasBothSources,
+                        hasCustomArtwork = hasCustomArtwork,
+                        isFavorite = isFavorite,
+                        showFolderBadge = layout.showFolderBadge,
+                        swipeOffsetPx = animatedSwipeOffset,
+                        controlScale = controlScale,
+                        accentPrimary = c1,
+                        accentSecondary = c2,
+                        onToggleSourcePreference = onToggleSourcePreference,
+                        onPickCustomArtwork = {
+                            artPickerLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onClearCustomArtwork = {
+                            track?.let { onClearCustomArtwork(it.id) }
+                        },
+                        onPrevious = onPrevious,
+                        onTogglePlayPause = onTogglePlayPause,
+                        onNext = onNext,
+                        onSeek = onSeek,
+                        onToggleShuffle = onToggleShuffle,
+                        onCycleRepeat = onCycleRepeat,
+                        onToggleFavorite = { track?.let { onToggleFavorite(it.id) } },
+                        onStartSleepTimer = onStartSleepTimer,
+                        onOpenLibrary = onOpenLibrary,
+                        onOpenQueue = onOpenQueue,
+                        onOpenEqualizer = onOpenEqualizer,
+                        onOpenSources = onOpenSources,
+                        onSwipePrevious = {
+                            feedback.selection()
+                            onPrevious()
+                        },
+                        onSwipeNext = {
+                            feedback.selection()
+                            onNext()
+                        }
+                    )
+                }
+            }
+
+            val compactMergedKeys = if (!layout.editMode) {
+                setOf("ARTWORK_INFO", "PLAYBACK_CONTROLS", "SEEK_BAR", "SLEEP_TIMER_WIDGET", "QUEUE_WIDGET", "EQUALIZER_WIDGET")
+            } else {
+                emptySet()
+            }
+            val displayedRows = if (!layout.editMode) {
+                moduleRows.mapNotNull { chunk ->
+                    val kept = chunk.keys.filter { it !in compactMergedKeys }
+                    if (kept.isEmpty()) null else chunk.copy(keys = kept)
+                }
+            } else {
+                moduleRows
+            }
+
+            items(displayedRows, key = { it.id }) { rowChunk ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),

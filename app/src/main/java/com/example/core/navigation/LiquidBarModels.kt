@@ -292,6 +292,7 @@ data class LiquidBarConfig(
     val swipeSensitivity: Float = 1.0f, // 0.5..2.0
     val scrollHideSpeed: Float = 1.0f, // 0.5..2.0
     val scrollHideSensitivity: Float = 1.0f, // 0.5..2.0
+    val autoHideShowDelayMs: Int = 700, // 250..3000ms auto-reappear after scrolling stops
     val pressSlideScrubEnabled: Boolean = true,
     val wholeScreenHorizontalSwipeEnabled: Boolean = true,
     val gestureBindings: Map<String, String> = DEFAULT_GESTURES,
@@ -459,6 +460,7 @@ data class LiquidBarConfig(
             swipeSensitivity = swipeSensitivity.coerceIn(0.5f, 2.0f),
             scrollHideSpeed = scrollHideSpeed.coerceIn(0.5f, 2.0f),
             scrollHideSensitivity = scrollHideSensitivity.coerceIn(0.5f, 2.0f),
+            autoHideShowDelayMs = autoHideShowDelayMs.coerceIn(250, 3000),
             contextualAutoCollapseSeconds = contextualAutoCollapseSeconds.coerceIn(0, 20),
             orderedItemIds = cleanedOrder
         )

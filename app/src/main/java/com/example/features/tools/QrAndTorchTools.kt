@@ -79,7 +79,8 @@ import java.util.concurrent.Executors
 @Composable
 internal fun QrScannerToolCard(
     title: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    barcodeMode: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -156,6 +157,7 @@ internal fun QrScannerToolCard(
                         when {
                             !hasCameraPermission -> "Grant Camera"
                             scannerActive -> "Stop"
+                            barcodeMode -> "Scan Barcode"
                             else -> "Scan QR"
                         }
                     )
@@ -279,7 +281,11 @@ internal fun QrScannerToolCard(
                 }
             } else if (!scannerActive && scannedValue == null && scannerError == null) {
                 Text(
-                    text = "Point the camera at any QR code or barcode to decode URLs, text, or codes.",
+                    text = if (barcodeMode) {
+                        "Point the camera at any product or code barcode (EAN, UPC, Code 128, QR) to decode it live."
+                    } else {
+                        "Point the camera at any QR code or barcode to decode URLs, text, or codes."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

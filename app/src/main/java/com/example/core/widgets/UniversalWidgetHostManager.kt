@@ -341,8 +341,17 @@ fun PlacedWidgetCard(
         WidgetDensityMode.resolve(widget.widthSpan, effectiveHeightDp)
     }
 
-    val isAppInstalled = remember(widget.providerPackage, isBuiltin) {
-        isBuiltin || InstalledAppsRepository.isPackageInstalled(context, widget.providerPackage)
+    val workShortcut = remember(widget.providerClass, widget.widgetKind) {
+        com.example.features.launcher.WorkShortcutCodec.decode(widget.providerClass)
+    }
+    val isWorkShortcut = workShortcut != null || widget.widgetKind == "WORK_SHORTCUT"
+
+    val isAppInstalled = remember(widget.providerPackage, widget.providerClass, isBuiltin, isWorkShortcut) {
+        when {
+            isBuiltin -> true
+            workShortcut != null -> InstalledAppsRepository.isWorkAppInstalled(context, widget.providerPackage, workShortcut.first)
+            else -> InstalledAppsRepository.isPackageInstalled(context, widget.providerPackage)
+        }
     }
 
     val providerInfo = remember(widget.appWidgetId, widget.isShortcutOnly, isBuiltin, hostManager) {
@@ -351,9 +360,11 @@ fun PlacedWidgetCard(
         } else null
     }
 
-    val appIcon = remember(widget.providerPackage, isBuiltin) {
+    val appIcon = remember(widget.providerPackage, widget.providerClass, isBuiltin, isWorkShortcut) {
         if (isBuiltin || widget.providerPackage.isBlank()) null
-        else runCatching {
+        else if (workShortcut != null) {
+            InstalledAppsRepository.loadWorkAppIcon(context, widget.providerPackage, workShortcut.first)
+        } else runCatching {
             val pm = context.packageManager
             val appInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getApplicationInfo(widget.providerPackage, PackageManager.ApplicationInfoFlags.of(0L))
@@ -665,10 +676,11 @@ fun PlacedWidgetCard(
                                         )
                                     }
                                 }
-                                if (isEditMode || !placementLabel.isNullOrBlank()) {
+                                if (isEditMode || !placementLabel.isNullOrBlank() || isWorkShortcut) {
                                     val sub = buildString {
                                         if (isBuiltin) append("Smart Widget")
-                                        else if (!isAppInstalled) append("Uninstalled")
+                                        else if (!isAppInstalled) append(if (isWorkShortcut) "Work Unavailable" else "Uninstalled")
+                                        else if (isWorkShortcut) append("Work Profile")
                                         else if (widget.isShortcutOnly) append("Shortcut")
                                         else append("Live Widget")
                                         if (!placementLabel.isNullOrBlank()) append(" • $placementLabel")
@@ -677,7 +689,11 @@ fun PlacedWidgetCard(
                                     Text(
                                         text = sub,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (!isAppInstalled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = when {
+                                            !isAppInstalled -> MaterialTheme.colorScheme.error
+                                            isWorkShortcut -> MaterialTheme.colorScheme.primary
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )

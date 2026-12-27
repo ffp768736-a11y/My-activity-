@@ -88,7 +88,8 @@ private val PAYMENT_METHODS = listOf("UPI", "Bank", "Card", "Cash")
 fun FinanceScreen(
     viewModel: FinanceViewModel,
     quickTriggerAction: String? = null,
-    onConsumeQuickAction: () -> Unit = {}
+    onConsumeQuickAction: () -> Unit = {},
+    headerContent: (@Composable () -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -155,6 +156,10 @@ fun FinanceScreen(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (headerContent != null) {
+                item { headerContent() }
+            }
+
             item {
                 SectionCustomizeToolbar(
                     sectionId = "finance",

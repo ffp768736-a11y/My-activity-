@@ -1,6 +1,7 @@
 package com.example.core.navigation
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -189,22 +190,55 @@ internal fun computeScrollVisibilityTransition(
 class LiquidBarScrollState(
     var autoHideEnabled: Boolean = false,
     var swipeSensitivity: Float = 1.0f,
+    var autoHideShowDelayMs: Int = 700,
     var isContextualExpanded: Boolean = true,
     var onCollapseContextualFirst: (() -> Unit)? = null
 ) {
-    var isBarVisible: Boolean = true
+    var isBarVisible: Boolean by mutableStateOf(true)
         private set
+
+    var lastScrollEventTimeMs: Long by mutableStateOf(0L)
+        private set
+
+    private var accumulatedDelta: Float = 0f
+    private var lastFlipTimeMs: Long = 0L
 
     fun show() {
         isBarVisible = true
+        accumulatedDelta = 0f
     }
 
     fun hide() {
-        isBarVisible = true
+        if (autoHideEnabled) {
+            isBarVisible = false
+            lastFlipTimeMs = SystemClock.uptimeMillis()
+            accumulatedDelta = 0f
+        }
     }
 
     val nestedScrollConnection = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset = Offset.Zero
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (!autoHideEnabled || source != NestedScrollSource.UserInput) return Offset.Zero
+            val dy = available.y
+            if (kotlin.math.abs(dy) < 0.5f) return Offset.Zero
+            val now = SystemClock.uptimeMillis()
+            lastScrollEventTimeMs = now
+
+            val result = computeScrollVisibilityTransition(
+                dy = dy,
+                currentlyVisible = isBarVisible,
+                accumulatedDelta = accumulatedDelta,
+                swipeSensitivity = swipeSensitivity,
+                elapsedSinceLastFlipMs = (now - lastFlipTimeMs).coerceAtLeast(0L),
+                cooldownMs = 80L
+            )
+            accumulatedDelta = result.nextAccumulatedDelta
+            if (result.transitioned) {
+                isBarVisible = result.nextVisible
+                lastFlipTimeMs = now
+            }
+            return Offset.Zero
+        }
     }
 }
 
@@ -212,6 +246,7 @@ class LiquidBarScrollState(
 fun rememberLiquidBarScrollState(
     autoHideEnabled: Boolean,
     swipeSensitivity: Float,
+    autoHideShowDelayMs: Int = 700,
     isContextualExpanded: Boolean = true,
     onCollapseContextualFirst: (() -> Unit)? = null
 ): LiquidBarScrollState {
@@ -219,16 +254,24 @@ fun rememberLiquidBarScrollState(
         LiquidBarScrollState(
             autoHideEnabled = autoHideEnabled,
             swipeSensitivity = swipeSensitivity,
+            autoHideShowDelayMs = autoHideShowDelayMs,
             isContextualExpanded = isContextualExpanded,
             onCollapseContextualFirst = onCollapseContextualFirst
         )
     }
-    LaunchedEffect(autoHideEnabled, swipeSensitivity, isContextualExpanded, onCollapseContextualFirst) {
+    LaunchedEffect(autoHideEnabled, swipeSensitivity, autoHideShowDelayMs, isContextualExpanded, onCollapseContextualFirst) {
         state.autoHideEnabled = autoHideEnabled
         state.swipeSensitivity = swipeSensitivity
+        state.autoHideShowDelayMs = autoHideShowDelayMs.coerceIn(250, 3000)
         state.isContextualExpanded = isContextualExpanded
         state.onCollapseContextualFirst = onCollapseContextualFirst
         if (!autoHideEnabled) state.show()
+    }
+    LaunchedEffect(state.lastScrollEventTimeMs, state.isBarVisible, autoHideEnabled, autoHideShowDelayMs) {
+        if (autoHideEnabled && !state.isBarVisible && state.lastScrollEventTimeMs > 0L) {
+            delay(autoHideShowDelayMs.coerceIn(250, 3000).toLong())
+            state.show()
+        }
     }
     return state
 }
@@ -1216,10 +1259,6 @@ private fun sectionContextualTransitionSpec(
         MainSection.ACTIVITY -> (slideInVertically(
             animationSpec = spring(dampingRatio = 0.65f, stiffness = 440f)
         ) { it / 2 } + fadeIn(tween(durationMs))) togetherWith (slideOutVertically(tween(110)) { -it / 3 } + fadeOut(tween(110)))
-
-        MainSection.FINANCE -> (slideInHorizontally(
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = 450f)
-        ) { -it / 4 } + fadeIn(tween(durationMs))) togetherWith (slideOutHorizontally(tween(110)) { it / 4 } + fadeOut(tween(110)))
 
         MainSection.DIARY -> (expandHorizontally(
             expandFrom = Alignment.CenterHorizontally,

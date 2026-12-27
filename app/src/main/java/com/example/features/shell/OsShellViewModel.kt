@@ -274,6 +274,22 @@ class OsShellViewModel(
         viewModelScope.launch { prefsStore.updateClockStyle(style) }
     }
 
+    fun setBannerEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsStore.updateBannerEnabled(enabled) }
+    }
+
+    fun setBannerDurationMode(mode: String) {
+        viewModelScope.launch { prefsStore.updateBannerDurationMode(mode) }
+    }
+
+    fun setBannerCustomDurationMs(durationMs: Long) {
+        viewModelScope.launch { prefsStore.updateBannerCustomDurationMs(durationMs) }
+    }
+
+    fun setCardDensityMode(mode: String) {
+        viewModelScope.launch { prefsStore.updateCardDensityMode(mode) }
+    }
+
     fun syncHomeLayoutToCloud() {
         if (!isSignedIn) {
             _syncMessage.value = "Local mode active — Sign in via Settings to sync to cloud"

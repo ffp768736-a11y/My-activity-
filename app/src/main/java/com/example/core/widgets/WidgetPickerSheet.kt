@@ -81,6 +81,7 @@ fun WidgetPickerSheet(
 
     var selectedTab by remember { mutableIntStateOf(if (onAddBuiltinWidget != null && !prioritizeMusicApps) 0 else 1) }
     var musicOnlyFilter by remember(prioritizeMusicApps) { mutableStateOf(prioritizeMusicApps) }
+    var profileFilter by remember { mutableStateOf("ALL") } // ALL, PERSONAL, WORK
     var query by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(true) }
     var providers by remember { mutableStateOf<List<InstalledWidgetProviderItem>>(emptyList()) }
@@ -89,9 +90,11 @@ fun WidgetPickerSheet(
     LaunchedEffect(hostManager) {
         isLoading = true
         providers = hostManager?.loadInstalledWidgetProviders().orEmpty()
-        apps = InstalledAppsRepository.loadLaunchableApps(context)
+        apps = InstalledAppsRepository.loadAllProfileApps(context)
         isLoading = false
     }
+
+    val hasWorkApps = remember(apps) { apps.any { it.isWorkProfile } }
 
     val widgetCountByPackage = remember(providers) {
         providers.groupingBy { it.providerPackage }.eachCount()
@@ -128,13 +131,18 @@ fun WidgetPickerSheet(
         }
     }
 
-    val filteredApps = remember(apps, query, musicOnlyFilter, prioritizeMusicApps) {
+    val filteredApps = remember(apps, query, musicOnlyFilter, prioritizeMusicApps, profileFilter) {
+        val profileScoped = when (profileFilter) {
+            "PERSONAL" -> apps.filter { !it.isWorkProfile }
+            "WORK" -> apps.filter { it.isWorkProfile }
+            else -> apps
+        }
         val base = if (musicOnlyFilter) {
-            apps.filter { it.isMusicApp }
+            profileScoped.filter { it.isMusicApp }
         } else if (prioritizeMusicApps) {
-            apps.sortedByDescending { it.isMusicApp }
+            profileScoped.sortedByDescending { it.isMusicApp }
         } else {
-            apps
+            profileScoped
         }
         if (query.isBlank()) base
         else base.filter {
@@ -229,6 +237,22 @@ fun WidgetPickerSheet(
                         icon = Icons.Rounded.LibraryMusic,
                         modifier = Modifier.testTag("picker_music_filter_pill")
                     )
+                }
+            }
+
+            if (selectedTab == 2 && hasWorkApps) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("ALL" to "All Profiles", "PERSONAL" to "Personal", "WORK" to "Work Profile").forEach { (key, label) ->
+                        LiquidGlassPill(
+                            label = label,
+                            selected = profileFilter == key,
+                            onClick = { profileFilter = key },
+                            modifier = Modifier.testTag("picker_profile_${key.lowercase()}")
+                        )
+                    }
                 }
             }
 
@@ -438,8 +462,11 @@ fun WidgetPickerSheet(
                                     }
                                 }
                             } else {
-                                items(filteredApps, key = { it.packageName }) { app ->
-                                    val nativeWidgetCount = widgetCountByPackage[app.packageName] ?: 0
+                                items(
+                                    filteredApps,
+                                    key = { "${it.userSerialNumber}_${it.packageName}_${it.activityClassName}" }
+                                ) { app ->
+                                    val nativeWidgetCount = if (app.isWorkProfile) 0 else (widgetCountByPackage[app.packageName] ?: 0)
                                     LiquidGlassCard(contentPadding = 12.dp) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -449,16 +476,50 @@ fun WidgetPickerSheet(
                                             if (app.icon != null) {
                                                 Image(
                                                     bitmap = app.icon,
-                                                    contentDescription = app.label,
+                                                    contentDescription = if (app.isWorkProfile) "${app.label} (Work)" else app.label,
                                                     modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
                                                 )
                                             } else {
                                                 Icon(Icons.Rounded.Apps, contentDescription = app.label, modifier = Modifier.size(32.dp))
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(app.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        app.label,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.weight(1f, fill = false)
+                                                    )
+                                                    if (app.isWorkProfile) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .clip(CircleShape)
+                                                                .background(
+                                                                    if (app.isProfilePaused) MaterialTheme.colorScheme.errorContainer
+                                                                    else MaterialTheme.colorScheme.primaryContainer
+                                                                )
+                                                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = if (app.isProfilePaused) "Work • Paused" else "Work",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = if (app.isProfilePaused) MaterialTheme.colorScheme.onErrorContainer
+                                                                else MaterialTheme.colorScheme.onPrimaryContainer
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                                 Text(
-                                                    text = if (nativeWidgetCount > 0) "$nativeWidgetCount native widget(s) available" else app.packageName,
+                                                    text = when {
+                                                        app.isWorkProfile && app.isProfilePaused -> "Work Profile is currently paused"
+                                                        app.isWorkProfile -> "Work Profile • ${app.packageName}"
+                                                        nativeWidgetCount > 0 -> "$nativeWidgetCount native widget(s) available"
+                                                        else -> app.packageName
+                                                    },
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,

@@ -696,6 +696,7 @@ fun LiquidBarSettingsScreen(
                                     autoHideOnScroll = true,
                                     scrollHideSpeed = 1.0f,
                                     scrollHideSensitivity = 1.0f,
+                                    autoHideShowDelayMs = 700,
                                     hideDockOnMusicPlayer = false
                                 )
                             }
@@ -704,11 +705,14 @@ fun LiquidBarSettingsScreen(
                         DockSwitchRow("Auto-Hide on Scroll Up", checked = cfg.autoHideOnScroll) { v ->
                             viewModel.setAutoHideBar(v)
                         }
-                        DockSliderRow("Scroll Hide Speed (${String.format("%.2fx", cfg.scrollHideSpeed)})", cfg.scrollHideSpeed, 0.5f..2.0f) { v ->
+                        DockSliderRow("Animation Speed (${String.format("%.2fx", cfg.scrollHideSpeed)})", cfg.scrollHideSpeed, 0.5f..2.0f) { v ->
                             viewModel.updateLiquidBar { it.copy(scrollHideSpeed = v) }
                         }
                         DockSliderRow("Scroll Sensitivity (${String.format("%.2fx", cfg.scrollHideSensitivity)})", cfg.scrollHideSensitivity, 0.5f..2.0f) { v ->
                             viewModel.updateLiquidBar { it.copy(scrollHideSensitivity = v) }
+                        }
+                        DockSliderRow("Show Delay After Stop (${String.format("%.2fs", cfg.autoHideShowDelayMs / 1000f)})", cfg.autoHideShowDelayMs.toFloat(), 250f..3000f) { v ->
+                            viewModel.updateLiquidBar { it.copy(autoHideShowDelayMs = v.roundToInt()) }
                         }
                         DockSwitchRow("Minimize Dock Inside Music Player", checked = cfg.hideDockOnMusicPlayer) { v ->
                             viewModel.updateLiquidBar { it.copy(hideDockOnMusicPlayer = v) }

@@ -34,25 +34,26 @@ class ExampleUnitTest {
     fun mainSections_containAllEightRequiredPillars() {
         val labels = MainSection.entries.map { it.label }
         assertEquals(
-            listOf("Home", "Activity", "Finance", "Diary", "AI Hub", "Music", "Apps", "Tools", "Private Space"),
+            listOf("Home", "Activity", "Diary", "AI Hub", "Music", "Apps", "Tools", "Private Space"),
             labels
         )
     }
 
     @Test
     fun mainSection_fromKey_fallsBackToHome() {
-        assertEquals(MainSection.FINANCE, MainSection.fromKey("finance"))
+        assertEquals(MainSection.DIARY, MainSection.fromKey("finance"))
         assertEquals(MainSection.HOME, MainSection.fromKey("unknown_key"))
     }
 
     @Test
     fun contextualShortcuts_keepMusicPlayerSingleRowAndScopeOtherSections() {
-        val financeShortcuts = contextualShortcutsFor(MainSection.FINANCE).map { it.label }
+        val diaryShortcuts = contextualShortcutsFor(MainSection.DIARY).map { it.label }
         val musicPlayerShortcuts = contextualShortcutsFor(MainSection.MUSIC, isMusicPlayerTab = true)
         val musicLibraryShortcuts = contextualShortcutsFor(MainSection.MUSIC, isMusicPlayerTab = false).map { it.label }
 
-        assertFalse(financeShortcuts.contains("Equalizer"))
-        assertFalse(financeShortcuts.contains("Queue"))
+        assertTrue(diaryShortcuts.contains("Finance"))
+        assertFalse(diaryShortcuts.contains("Equalizer"))
+        assertFalse(diaryShortcuts.contains("Queue"))
         assertTrue(musicPlayerShortcuts.isEmpty())
         assertTrue(musicLibraryShortcuts.containsAll(listOf("Player", "Visualizer", "Full Screen")))
     }

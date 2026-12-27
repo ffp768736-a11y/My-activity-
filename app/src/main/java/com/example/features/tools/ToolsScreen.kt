@@ -3,6 +3,7 @@ package com.example.features.tools
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,15 +25,27 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Cake
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
@@ -48,7 +61,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,11 +69,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.data.local.db.GoalEntity
@@ -70,9 +85,7 @@ import com.example.core.designsystem.LiquidGlassCard
 import com.example.core.designsystem.LiquidGlassPill
 import com.example.core.widgets.PinnedWebsitesAndAppsBlock
 import com.example.core.widgets.SectionCustomizeToolbar
-import com.example.core.widgets.UniversalCardLayoutEngine
 import com.example.core.widgets.UniversalCardLayoutItem
-import com.example.core.widgets.UniversalEditableCardHost
 import com.example.core.widgets.UniversalSectionWidgetsBlock
 import com.example.core.widgets.rememberUniversalSectionController
 import com.example.features.launcher.InstalledAppItem
@@ -80,7 +93,25 @@ import com.example.features.launcher.InstalledAppsRepository
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 import java.util.UUID
+
+private enum class ToolCategory(val key: String, val label: String) {
+    ALL("ALL", "All"),
+    EVERYDAY("EVERYDAY", "Everyday"),
+    PHONE("PHONE", "Phone & Digital"),
+    PERSONAL("PERSONAL", "Personal")
+}
+
+private data class DailyToolMeta(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val category: ToolCategory,
+    val icon: ImageVector,
+    val accent: Color,
+    val keywords: String
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -105,26 +136,44 @@ fun ToolsScreen(
         }
     }
 
-    var activeTool by remember { mutableStateOf("ALL") }
+    val toolCatalog = remember {
+        listOf(
+            // Everyday Utilities
+            DailyToolMeta("CALC", "Calculator", "Live math & clipboard", ToolCategory.EVERYDAY, Icons.Rounded.Calculate, Color(0xFF22D3EE), "math calc sum divide multiply"),
+            DailyToolMeta("CONVERT", "Unit Converter", "km, kg, temperature", ToolCategory.EVERYDAY, Icons.Rounded.SwapHoriz, Color(0xFF34D399), "units miles pounds fahrenheit"),
+            DailyToolMeta("TIMER", "Focus Timer", "Quick countdown & session", ToolCategory.EVERYDAY, Icons.Rounded.HourglassTop, Color(0xFFA78BFA), "countdown pomodoro clock"),
+            DailyToolMeta("STOPWATCH", "Stopwatch", "Lap timing & centis", ToolCategory.EVERYDAY, Icons.Rounded.Timer, Color(0xFF38BDF8), "lap chronometer speed"),
+            DailyToolMeta("QR", "QR Scanner", "Links & text camera scan", ToolCategory.EVERYDAY, Icons.Rounded.QrCodeScanner, Color(0xFF2DD4BF), "qr code camera link"),
+            DailyToolMeta("BARCODE", "Barcode Scanner", "EAN, UPC & Code 128", ToolCategory.EVERYDAY, Icons.Rounded.QrCode2, Color(0xFF60A5FA), "product barcode scan"),
+            // Phone & Digital Utilities
+            DailyToolMeta("DEV_APPS", "Phone Apps", "Termux, MT & utilities", ToolCategory.PHONE, Icons.Rounded.Apps, Color(0xFF818CF8), "apps termux launcher"),
+            DailyToolMeta("SHORTCUTS", "Websites & Apps", "Pinned quick shortcuts", ToolCategory.PHONE, Icons.Rounded.Language, Color(0xFFF472B6), "web bookmarks pin"),
+            DailyToolMeta("TORCH", "Torch", "Rear camera flashlight", ToolCategory.PHONE, Icons.Rounded.FlashlightOn, Color(0xFFFACC15), "flashlight light led"),
+            DailyToolMeta("DEVICE", "Device Shortcuts", "Shade, Wi-Fi & Settings", ToolCategory.PHONE, Icons.Rounded.Settings, Color(0xFF94A3B8), "settings wifi display notification shade"),
+            // Personal Utilities
+            DailyToolMeta("AGE", "Age Calculator", "Exact years, months, days", ToolCategory.PERSONAL, Icons.Rounded.Cake, Color(0xFFFB7185), "birthday age dob"),
+            DailyToolMeta("DATE_CALC", "Date Calculator", "Date diff & add/sub days", ToolCategory.PERSONAL, Icons.Rounded.DateRange, Color(0xFFFBBF24), "calendar duration days"),
+            DailyToolMeta("PLAN", "Life Planning", "Room-backed personal goals", ToolCategory.PERSONAL, Icons.Rounded.Flag, Color(0xFF4ADE80), "goals milestones habits")
+        )
+    }
+
+    var selectedCategory by remember { mutableStateOf(ToolCategory.ALL) }
+    var searchQuery by remember { mutableStateOf("") }
+    var activeTool by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(quickFocusTool) {
         if (quickFocusTool != null) {
-            activeTool = quickFocusTool
+            activeTool = if (quickFocusTool == "ALL") null else quickFocusTool
             onConsumeQuickFocus()
         }
     }
 
+    BackHandler(enabled = activeTool != null) {
+        activeTool = null
+    }
+
     val defaultCards = remember {
-        listOf(
-            UniversalCardLayoutItem("tool_qr", "QR & Barcode Scanner", widthSpan = 2),
-            UniversalCardLayoutItem("tool_torch", "Torch", widthSpan = 2),
-            UniversalCardLayoutItem("tool_age", "Age Calculator", widthSpan = 2),
-            UniversalCardLayoutItem("tool_dev_apps", "MT Manager, Termux & Apps", widthSpan = 2),
-            UniversalCardLayoutItem("tools_shortcuts", "Websites & App Shortcuts", widthSpan = 2),
-            UniversalCardLayoutItem("tool_calc", "Calculator", widthSpan = 2),
-            UniversalCardLayoutItem("tool_timer", "Stopwatch & Focus Timer", widthSpan = 2),
-            UniversalCardLayoutItem("tool_converter", "Unit Converter", widthSpan = 2),
-            UniversalCardLayoutItem("tool_life_plan", "Life Goals & Planning", widthSpan = 2)
-        )
+        toolCatalog.map { UniversalCardLayoutItem("tool_${it.id.lowercase()}", it.title, widthSpan = 2) }
     }
     val sectionController = rememberUniversalSectionController(
         userId = userId,
@@ -133,8 +182,21 @@ fun ToolsScreen(
         defaultCards = defaultCards
     )
 
-    val rows = remember(sectionController.cardItems) {
-        UniversalCardLayoutEngine.buildRows(sectionController.cardItems)
+    val filteredTools = remember(toolCatalog, selectedCategory, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        toolCatalog.filter { tool ->
+            val catMatch = selectedCategory == ToolCategory.ALL || tool.category == selectedCategory
+            val qMatch = q.isBlank() ||
+                tool.title.lowercase().contains(q) ||
+                tool.subtitle.lowercase().contains(q) ||
+                tool.category.label.lowercase().contains(q) ||
+                tool.keywords.contains(q)
+            catMatch && qMatch
+        }
+    }
+
+    val activeMeta = remember(activeTool, toolCatalog) {
+        activeTool?.let { id -> toolCatalog.firstOrNull { it.id == id } }
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -158,110 +220,180 @@ fun ToolsScreen(
                 )
             }
 
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "ALL" to "All Tools",
-                        "QR" to "QR Scanner",
-                        "TORCH" to "Torch",
-                        "AGE" to "Age Calc",
-                        "DEV_APPS" to "Phone Apps",
-                        "SHORTCUTS" to "Websites & Apps",
-                        "CALC" to "Calculator",
-                        "TIMER" to "Timer & Stopwatch",
-                        "CONVERT" to "Unit Converter",
-                        "PLAN" to "Life Planning"
-                    ).forEach { (key, label) ->
-                        LiquidGlassPill(label = label, selected = activeTool == key, onClick = { activeTool = key })
+            if (activeMeta == null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Daily Life Tools Hub",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Search calculator, barcode, stopwatch, settings...") },
+                            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { searchQuery = "" },
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Clear tool search")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("tools_hub_search_input")
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ToolCategory.entries.forEach { cat ->
+                                LiquidGlassPill(
+                                    label = cat.label,
+                                    selected = selectedCategory == cat,
+                                    onClick = { selectedCategory = cat },
+                                    modifier = Modifier.testTag("tools_category_${cat.key.lowercase()}")
+                                )
+                            }
+                        }
                     }
                 }
-            }
 
-            items(rows, key = { r -> r.joinToString("_") { it.id } }) { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    rowItems.forEach { cardSpec ->
-                        val matchesToolFilter = when (activeTool) {
-                            "QR" -> cardSpec.id == "tool_qr"
-                            "TORCH" -> cardSpec.id == "tool_torch"
-                            "AGE" -> cardSpec.id == "tool_age"
-                            "DEV_APPS" -> cardSpec.id == "tool_dev_apps"
-                            "SHORTCUTS" -> cardSpec.id == "tools_shortcuts"
-                            "CALC" -> cardSpec.id == "tool_calc"
-                            "TIMER" -> cardSpec.id == "tool_timer"
-                            "CONVERT" -> cardSpec.id == "tool_converter"
-                            "PLAN" -> cardSpec.id == "tool_life_plan"
-                            else -> true
+                if (filteredTools.isEmpty()) {
+                    item {
+                        LiquidGlassCard {
+                            Text(
+                                text = "No tools match \"$searchQuery\". Try another keyword or category.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        if (matchesToolFilter) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                UniversalEditableCardHost(
-                                    item = cardSpec,
-                                    isEditMode = sectionController.isEditMode,
-                                    onEnterEditMode = { sectionController.onSetEditMode(true) },
-                                    onMoveUp = { sectionController.onMoveCard(cardSpec.id, -1) },
-                                    onMoveDown = { sectionController.onMoveCard(cardSpec.id, 1) },
-                                    onToggleWidth = { sectionController.onToggleCardWidth(cardSpec.id) },
-                                    onCycleHeight = { sectionController.onCycleCardHeight(cardSpec.id) },
-                                    onRename = { sectionController.onRenameCard(cardSpec.id, it) },
-                                    onHide = { sectionController.onHideCard(cardSpec.id) },
-                                    onRemove = { sectionController.onRemoveCard(cardSpec.id) },
-                                    onResizeHeightDp = { h -> sectionController.onResizeCardHeightDp(cardSpec.id, h) },
-                                    onUpdateItem = sectionController.onUpdateCardItem
-                                ) { title, minHeightMod ->
-                                    when (cardSpec.id) {
-                                        "tool_qr" -> QrScannerToolCard(title, minHeightMod)
-                                        "tool_torch" -> TorchToolCard(title, minHeightMod)
-                                        "tool_age" -> AgeCalculatorToolCard(title, minHeightMod)
-                                        "tool_dev_apps" -> UtilityAppShortcutsCard(
-                                            title = title,
-                                            installedApps = loadedInstalledApps,
-                                            modifier = minHeightMod
+                    }
+                } else {
+                    val toolGroups = if (selectedCategory == ToolCategory.ALL && searchQuery.isBlank()) {
+                        listOf(ToolCategory.EVERYDAY, ToolCategory.PHONE, ToolCategory.PERSONAL).map { cat ->
+                            cat to filteredTools.filter { it.category == cat }
+                        }
+                    } else {
+                        listOf(selectedCategory to filteredTools)
+                    }
+
+                    toolGroups.forEach { (category, toolsInGroup) ->
+                        if (toolsInGroup.isNotEmpty()) {
+                            if (selectedCategory == ToolCategory.ALL && searchQuery.isBlank()) {
+                                item(key = "cat_header_${category.key}") {
+                                    Text(
+                                        text = category.label,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+                                    )
+                                }
+                            }
+                            items(toolsInGroup.chunked(2), key = { row -> row.joinToString("_") { it.id } }) { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    pair.forEach { tool ->
+                                        ToolHubGridCard(
+                                            tool = tool,
+                                            onClick = { activeTool = tool.id },
+                                            modifier = Modifier.weight(1f)
                                         )
-                                        "tools_shortcuts" -> PinnedWebsitesAndAppsBlock(
-                                            userId = userId,
-                                            sectionId = "tools",
-                                            sectionLabel = "Tools",
-                                            modifier = minHeightMod
-                                        )
-                                        "tool_calc" -> CalculatorToolCard(title, context, minHeightMod)
-                                        "tool_timer" -> TimerStopwatchToolCard(title, minHeightMod)
-                                        "tool_converter" -> UnitConverterToolCard(title, minHeightMod)
-                                        "tool_life_plan" -> LifePlanningCard(
-                                            title = title,
-                                            goals = goals,
-                                            onAddGoal = { gTitle, gCat ->
-                                                scope.launch {
-                                                    db.goalDao().upsert(
-                                                        GoalEntity(
-                                                            id = UUID.randomUUID().toString(),
-                                                            userId = userId,
-                                                            title = gTitle,
-                                                            category = gCat,
-                                                            progressPercent = 0,
-                                                            sortOrder = goals.size
-                                                        )
-                                                    )
-                                                }
-                                            },
-                                            onUpdateProgress = { g, pct ->
-                                                scope.launch {
-                                                    db.goalDao().upsert(
-                                                        g.copy(progressPercent = pct, completed = pct >= 100, updatedAtMillis = System.currentTimeMillis())
-                                                    )
-                                                }
-                                            },
-                                            onDeleteGoal = { id ->
-                                                scope.launch { db.goalDao().deleteById(userId, id) }
-                                            },
-                                            modifier = minHeightMod
-                                        )
+                                    }
+                                    if (pair.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
                                     }
                                 }
                             }
                         }
+                    }
+                }
+            } else {
+                item(key = "active_tool_header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconButton(
+                            onClick = { activeTool = null },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("tools_back_to_hub_btn")
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Tools Hub")
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = activeMeta.title,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                text = activeMeta.category.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = activeMeta.accent
+                            )
+                        }
+                    }
+                }
+
+                item(key = "active_tool_${activeMeta.id}") {
+                    when (activeMeta.id) {
+                        "QR" -> QrScannerToolCard("QR Scanner", barcodeMode = false)
+                        "BARCODE" -> QrScannerToolCard("Barcode Scanner", barcodeMode = true)
+                        "TORCH" -> TorchToolCard("Torch")
+                        "AGE" -> AgeCalculatorToolCard("Age Calculator")
+                        "DATE_CALC" -> DateCalculatorToolCard("Date Calculator")
+                        "DEV_APPS" -> UtilityAppShortcutsCard(
+                            title = "Phone Apps & Utilities",
+                            installedApps = loadedInstalledApps
+                        )
+                        "SHORTCUTS" -> PinnedWebsitesAndAppsBlock(
+                            userId = userId,
+                            sectionId = "tools",
+                            sectionLabel = "Tools"
+                        )
+                        "DEVICE" -> DeviceShortcutsToolCard("Device Shortcuts")
+                        "CALC" -> CalculatorToolCard("Calculator", context)
+                        "TIMER" -> FocusTimerToolCard("Focus Timer")
+                        "STOPWATCH" -> StopwatchToolCard("Stopwatch")
+                        "CONVERT" -> UnitConverterToolCard("Unit Converter")
+                        "PLAN" -> LifePlanningCard(
+                            title = "Life Goals & Planning",
+                            goals = goals,
+                            onAddGoal = { gTitle, gCat ->
+                                scope.launch {
+                                    db.goalDao().upsert(
+                                        GoalEntity(
+                                            id = UUID.randomUUID().toString(),
+                                            userId = userId,
+                                            title = gTitle,
+                                            category = gCat,
+                                            progressPercent = 0,
+                                            sortOrder = goals.size
+                                        )
+                                    )
+                                }
+                            },
+                            onUpdateProgress = { g, pct ->
+                                scope.launch {
+                                    db.goalDao().upsert(
+                                        g.copy(progressPercent = pct, completed = pct >= 100, updatedAtMillis = System.currentTimeMillis())
+                                    )
+                                }
+                            },
+                            onDeleteGoal = { id ->
+                                scope.launch { db.goalDao().deleteById(userId, id) }
+                            }
+                        )
                     }
                 }
             }
@@ -272,6 +404,53 @@ fun ToolsScreen(
                     showEmptyDropSlot = false,
                     emptyTitle = "Add Tool Widget or App Shortcut",
                     emptySubtitle = "Pin clock, weather, notes, or utility Android widgets here"
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolHubGridCard(
+    tool: DailyToolMeta,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LiquidGlassCard(
+        onClick = onClick,
+        highlightColor = tool.accent,
+        cornerRadius = 18.dp,
+        contentPadding = 12.dp,
+        modifier = modifier.testTag("tool_hub_card_${tool.id.lowercase()}")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(tool.accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = tool.icon,
+                    contentDescription = tool.title,
+                    tint = tool.accent,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = tool.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = tool.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -440,49 +619,78 @@ fun evaluateMathExpression(raw: String): String {
         if (value % 1.0 == 0.0 && kotlin.math.abs(value) < 1e12) {
             value.toLong().toString()
         } else {
-            String.format(java.util.Locale.US, "%.4f", value).trimEnd('0').trimEnd('.')
+            String.format(Locale.US, "%.4f", value).trimEnd('0').trimEnd('.')
         }
     }.getOrDefault("Err")
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TimerStopwatchToolCard(title: String, modifier: Modifier = Modifier) {
-    var elapsedSec by remember { mutableLongStateOf(0L) }
+private fun FocusTimerToolCard(title: String, modifier: Modifier = Modifier) {
+    var presetSec by remember { mutableLongStateOf(25 * 60L) }
+    var remainingSec by remember { mutableLongStateOf(25 * 60L) }
     var running by remember { mutableStateOf(false) }
 
     LaunchedEffect(running) {
-        while (running) {
+        while (running && remainingSec > 0L) {
             delay(1000L)
-            elapsedSec += 1L
+            remainingSec = (remainingSec - 1L).coerceAtLeast(0L)
+            if (remainingSec == 0L) running = false
         }
     }
 
-    val hrs = elapsedSec / 3600
-    val mins = (elapsedSec % 3600) / 60
-    val secs = elapsedSec % 60
-    val formatted = String.format("%02d:%02d:%02d", hrs, mins, secs)
+    val mins = remainingSec / 60L
+    val secs = remainingSec % 60L
+    val formatted = String.format(Locale.US, "%02d:%02d", mins, secs)
+    val progress = if (presetSec > 0L) (remainingSec.toFloat() / presetSec.toFloat()).coerceIn(0f, 1f) else 0f
 
-    LiquidGlassCard(modifier = modifier) {
+    LiquidGlassCard(modifier = modifier.testTag("tool_focus_timer_card")) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Rounded.HourglassTop, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(5 to "5m", 15 to "15m", 25 to "25m", 45 to "45m").forEach { (m, label) ->
+                    LiquidGlassPill(
+                        label = label,
+                        selected = presetSec == m * 60L && !running,
+                        onClick = {
+                            running = false
+                            presetSec = m * 60L
+                            remainingSec = m * 60L
+                        }
+                    )
+                }
             }
             Text(
                 text = formatted,
                 style = MaterialTheme.typography.displayMedium.copy(fontFamily = JetBrainsMonoFontFamily),
                 color = MaterialTheme.colorScheme.primary
             )
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().clip(CircleShape)
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { running = !running }, shape = CircleShape) {
+                Button(
+                    onClick = {
+                        if (remainingSec == 0L) remainingSec = presetSec
+                        running = !running
+                    },
+                    shape = CircleShape
+                ) {
                     Icon(if (running) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(if (running) "Pause" else "Start")
                 }
-                OutlinedButton(onClick = {
-                    running = false
-                    elapsedSec = 0L
-                }, shape = CircleShape) {
+                OutlinedButton(
+                    onClick = {
+                        running = false
+                        remainingSec = presetSec
+                    },
+                    shape = CircleShape
+                ) {
                     Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Reset")
@@ -499,9 +707,9 @@ private fun UnitConverterToolCard(title: String, modifier: Modifier = Modifier) 
     var input by remember { mutableStateOf("10") }
     val num = input.toDoubleOrNull() ?: 0.0
     val outputText = when (mode) {
-        "KM_MI" -> String.format("%.3f miles", num * 0.621371)
-        "KG_LB" -> String.format("%.3f lbs", num * 2.20462)
-        else -> String.format("%.2f °F", num * 9.0 / 5.0 + 32.0)
+        "KM_MI" -> String.format(Locale.US, "%.3f miles", num * 0.621371)
+        "KG_LB" -> String.format(Locale.US, "%.3f lbs", num * 2.20462)
+        else -> String.format(Locale.US, "%.2f °F", num * 9.0 / 5.0 + 32.0)
     }
 
     LiquidGlassCard(modifier = modifier) {

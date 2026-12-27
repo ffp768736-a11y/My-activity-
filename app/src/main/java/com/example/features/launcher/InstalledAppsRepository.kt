@@ -24,8 +24,29 @@ data class InstalledAppItem(
     val label: String,
     val icon: ImageBitmap?,
     val category: String = "Utilities",
-    val isMusicApp: Boolean = false
+    val isMusicApp: Boolean = false,
+    val isWorkProfile: Boolean = false,
+    val userSerialNumber: Long = 0L,
+    val activityClassName: String = "",
+    val isProfilePaused: Boolean = false
 )
+
+object WorkShortcutCodec {
+    private const val PREFIX = "work://"
+
+    fun encode(userSerialNumber: Long, activityClassName: String): String =
+        "$PREFIX$userSerialNumber/$activityClassName"
+
+    fun decode(providerClass: String): Pair<Long, String>? {
+        if (!providerClass.startsWith(PREFIX)) return null
+        val rest = providerClass.removePrefix(PREFIX)
+        val slash = rest.indexOf('/')
+        if (slash <= 0) return null
+        val serial = rest.substring(0, slash).toLongOrNull() ?: return null
+        val cls = rest.substring(slash + 1)
+        return if (cls.isNotBlank()) serial to cls else null
+    }
+}
 
 fun filterAppsAndSections(
     apps: List<InstalledAppItem>,
@@ -185,6 +206,140 @@ object InstalledAppsRepository {
             context.startActivity(intent)
             true
         }.getOrDefault(false)
+    }
+
+    private fun isPrivateSpaceProfile(userManager: android.os.UserManager, launcherApps: android.content.pm.LauncherApps, handle: android.os.UserHandle): Boolean {
+        if (Build.VERSION.SDK_INT >= 35) {
+            return runCatching {
+                val userInfo = launcherApps.getLauncherUserInfo(handle)
+                userInfo?.userType == android.os.UserManager.USER_TYPE_PROFILE_PRIVATE
+            }.getOrDefault(false)
+        }
+        return false
+    }
+
+    private fun isManagedWorkProfile(launcherApps: android.content.pm.LauncherApps, handle: android.os.UserHandle, myHandle: android.os.UserHandle): Boolean {
+        if (handle == myHandle) return false
+        if (Build.VERSION.SDK_INT >= 35) {
+            val userType = runCatching { launcherApps.getLauncherUserInfo(handle)?.userType }.getOrNull()
+            if (userType == android.os.UserManager.USER_TYPE_PROFILE_MANAGED) return true
+            if (userType == android.os.UserManager.USER_TYPE_PROFILE_PRIVATE) return false
+        }
+        return true
+    }
+
+    /**
+     * Loads eligible Personal Profile AND Work (Managed) Profile launchable apps using LauncherApps.
+     * Private Space profiles (Android 15+) are excluded so they remain isolated in Private Space.
+     */
+    suspend fun loadAllProfileApps(context: Context): List<InstalledAppItem> = withContext(Dispatchers.IO) {
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? android.content.pm.LauncherApps
+        val userManager = context.getSystemService(Context.USER_SERVICE) as? android.os.UserManager
+        if (launcherApps == null || userManager == null) {
+            return@withContext loadLaunchableApps(context)
+        }
+
+        val myHandle = android.os.Process.myUserHandle()
+        val myPackage = context.packageName
+        val results = mutableListOf<InstalledAppItem>()
+        val seenKeys = mutableSetOf<String>()
+
+        val profiles = runCatching { launcherApps.profiles }.getOrDefault(listOf(myHandle))
+        profiles.forEach { handle ->
+            if (isPrivateSpaceProfile(userManager, launcherApps, handle)) return@forEach
+            val isWork = isManagedWorkProfile(launcherApps, handle, myHandle)
+            val serial = runCatching { userManager.getSerialNumberForUser(handle) }.getOrDefault(0L)
+            val isPaused = isWork && runCatching { userManager.isQuietModeEnabled(handle) }.getOrDefault(false)
+
+            val activities = runCatching { launcherApps.getActivityList(null, handle) }.getOrDefault(emptyList())
+            activities.forEach { info ->
+                val pkg = info.applicationInfo?.packageName ?: info.componentName.packageName
+                if (pkg.isBlank() || pkg == myPackage) return@forEach
+                val cls = info.componentName.className
+                val uniqueKey = "${serial}_$pkg"
+                if (!seenKeys.add(uniqueKey)) return@forEach
+
+                val label = runCatching { info.label?.toString().orEmpty() }.getOrDefault(pkg).ifBlank { pkg }
+                val sysCat = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    info.applicationInfo?.category ?: -1
+                } else -1
+                val isMusic = isMusicPackageOrLabel(pkg, label) ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && sysCat == ApplicationInfo.CATEGORY_AUDIO)
+                val cat = inferAppCategory(pkg, label, sysCat)
+                val iconBmp = runCatching {
+                    drawableToBitmap(info.getBadgedIcon(0))?.asImageBitmap()
+                }.getOrNull()
+
+                results.add(
+                    InstalledAppItem(
+                        packageName = pkg,
+                        label = label,
+                        icon = iconBmp,
+                        category = cat,
+                        isMusicApp = isMusic,
+                        isWorkProfile = isWork,
+                        userSerialNumber = serial,
+                        activityClassName = cls,
+                        isProfilePaused = isPaused
+                    )
+                )
+            }
+        }
+
+        if (results.isEmpty()) {
+            loadLaunchableApps(context)
+        } else {
+            results.sortedWith(compareBy<InstalledAppItem> { it.label.lowercase() }.thenBy { it.isWorkProfile })
+        }
+    }
+
+    fun isWorkAppInstalled(context: Context, packageName: String, userSerialNumber: Long): Boolean {
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? android.content.pm.LauncherApps ?: return false
+        val userManager = context.getSystemService(Context.USER_SERVICE) as? android.os.UserManager ?: return false
+        val handle = runCatching { userManager.getUserForSerialNumber(userSerialNumber) }.getOrNull() ?: return false
+        return runCatching {
+            launcherApps.getActivityList(packageName, handle).isNotEmpty()
+        }.getOrDefault(false)
+    }
+
+    fun loadWorkAppIcon(context: Context, packageName: String, userSerialNumber: Long): ImageBitmap? {
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? android.content.pm.LauncherApps ?: return null
+        val userManager = context.getSystemService(Context.USER_SERVICE) as? android.os.UserManager ?: return null
+        val handle = runCatching { userManager.getUserForSerialNumber(userSerialNumber) }.getOrNull() ?: return null
+        return runCatching {
+            val info = launcherApps.getActivityList(packageName, handle).firstOrNull() ?: return null
+            drawableToBitmap(info.getBadgedIcon(0))?.asImageBitmap()
+        }.getOrNull()
+    }
+
+    fun launchProfileApp(
+        context: Context,
+        packageName: String,
+        activityClassName: String,
+        userSerialNumber: Long
+    ): Pair<Boolean, String?> {
+        val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? android.content.pm.LauncherApps
+            ?: return false to "LauncherApps service unavailable on this device."
+        val userManager = context.getSystemService(Context.USER_SERVICE) as? android.os.UserManager
+            ?: return false to "UserManager unavailable."
+        val handle = runCatching { userManager.getUserForSerialNumber(userSerialNumber) }.getOrNull()
+            ?: return false to "Work Profile is no longer available on this device."
+        val isPaused = runCatching { userManager.isQuietModeEnabled(handle) }.getOrDefault(false)
+        if (isPaused) {
+            return false to "Work Profile is paused. Turn on Work apps in Quick Settings to launch."
+        }
+        val targetComponent = if (activityClassName.isNotBlank()) {
+            android.content.ComponentName(packageName, activityClassName)
+        } else {
+            runCatching { launcherApps.getActivityList(packageName, handle).firstOrNull()?.componentName }.getOrNull()
+        } ?: return false to "App activity not found in Work Profile."
+
+        return runCatching {
+            launcherApps.startMainActivity(targetComponent, handle, null, null)
+            true to null
+        }.getOrElse { err ->
+            false to (err.localizedMessage ?: "Unable to launch Work Profile app.")
+        }
     }
 
     suspend fun recordAppOpenInRoom(

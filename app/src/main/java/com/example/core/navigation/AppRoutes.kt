@@ -26,7 +26,6 @@ import kotlinx.serialization.Serializable
 sealed interface AppRoute {
     @Serializable data object Home : AppRoute
     @Serializable data object Activity : AppRoute
-    @Serializable data object Finance : AppRoute
     @Serializable data object Diary : AppRoute
     @Serializable data object AiHub : AppRoute
     @Serializable data object MusicStudio : AppRoute
@@ -48,7 +47,6 @@ enum class MainSection(
 ) {
     HOME("home", "Home", AppRoute.Home, Icons.Filled.Home, Icons.Outlined.Home),
     ACTIVITY("activity", "Activity", AppRoute.Activity, Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth),
-    FINANCE("finance", "Finance", AppRoute.Finance, Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
     DIARY("diary", "Diary", AppRoute.Diary, Icons.Filled.Book, Icons.Outlined.Book),
     AI_HUB("ai_hub", "AI Hub", AppRoute.AiHub, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
     MUSIC("music", "Music", AppRoute.MusicStudio, Icons.Filled.MusicNote, Icons.Outlined.MusicNote),
@@ -57,8 +55,10 @@ enum class MainSection(
     PRIVATE_SPACE("private_space", "Private Space", AppRoute.PrivateSpace, Icons.Filled.Lock, Icons.Outlined.Lock);
 
     companion object {
-        fun fromKey(key: String): MainSection =
-            entries.firstOrNull { it.key == key } ?: HOME
+        fun fromKey(key: String): MainSection = when (key.lowercase()) {
+            "finance" -> DIARY
+            else -> entries.firstOrNull { it.key == key } ?: HOME
+        }
     }
 }
 
@@ -82,6 +82,7 @@ val ALL_CONTEXTUAL_SHORTCUT_CATALOG: List<ContextualShortcut> = listOf(
     ContextualShortcut("act_skincare", "Skin Care"),
     ContextualShortcut("act_skill", "Skill Dev"),
     ContextualShortcut("act_calendar", "Calendar"),
+    ContextualShortcut("diary_finance", "Finance"),
     ContextualShortcut("fin_income", "Income"),
     ContextualShortcut("fin_expense", "Expense"),
     ContextualShortcut("fin_sync", "Work Sync"),
@@ -144,15 +145,12 @@ fun contextualShortcutsFor(
             ContextualShortcut("act_skill", "Skill Dev"),
             ContextualShortcut("act_calendar", "Calendar")
         )
-        MainSection.FINANCE -> listOf(
+        MainSection.DIARY -> listOf(
+            ContextualShortcut("diary_finance", "Finance"),
             ContextualShortcut("fin_income", "Income"),
             ContextualShortcut("fin_expense", "Expense"),
-            ContextualShortcut("fin_sync", "Work Sync")
-        )
-        MainSection.DIARY -> listOf(
             ContextualShortcut("diary_today", "Today"),
             ContextualShortcut("diary_mood", "AI Reflection"),
-            ContextualShortcut("diary_fullscreen", "Focus Write"),
             ContextualShortcut("diary_dreams", "Dream Goals")
         )
         MainSection.AI_HUB -> listOf(

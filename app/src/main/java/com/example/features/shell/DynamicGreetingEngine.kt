@@ -141,8 +141,7 @@ object DynamicGreetingEngine {
                 "SKILL" -> skillMessages
                 else -> activityMessages + workMessages.take(2) + gymMessages.take(2)
             }
-            MainSection.FINANCE -> financeMessages
-            MainSection.DIARY -> diaryMessages
+            MainSection.DIARY -> diaryMessages + financeMessages.take(2)
             MainSection.MUSIC -> musicMessages
             MainSection.AI_HUB -> aiHubMessages
             MainSection.APPS -> appsMessages

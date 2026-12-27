@@ -246,28 +246,30 @@ fun LiquidGlassCard(
 ) {
     val config = LocalLiquidGlassConfig.current
     val cardVisual = LocalCardVisualOverride.current
+    val adaptive = LocalAdaptiveCardConfig.current
     val feedback = LocalFeedbackManager.current
-    val radius = cornerRadius ?: config.cornerRadiusDp.dp
+    val radius = cornerRadius ?: (config.cornerRadiusDp * adaptive.cornerRadiusScale).coerceIn(12f, 28f).dp
     val shape = RoundedCornerShape(radius)
     val isDark = config.isDarkEffective
     val isMinimal = config.isMinimalMode
 
     val resolvedCardTransparency = (cardVisual?.transparency ?: config.cardTransparency).coerceIn(0.04f, 0.56f)
     val resolvedBlur = (cardVisual?.blurIntensity ?: config.blurIntensity).coerceIn(0f, 1f)
-    val resolvedPadding = cardVisual?.contentPaddingDp?.coerceIn(6, 28)?.dp ?: contentPadding
+    val resolvedPadding = cardVisual?.contentPaddingDp?.coerceIn(6, 28)?.dp
+        ?: if (contentPadding == 16.dp) adaptive.cardPadding else contentPadding
 
     val surfaceAlpha = if (isDark) {
-        (resolvedCardTransparency + (1f - resolvedBlur) * 0.05f).coerceIn(0.06f, 0.60f)
+        (resolvedCardTransparency + (1f - resolvedBlur) * 0.04f).coerceIn(0.08f, 0.58f)
     } else {
-        (0.72f + (0.28f - resolvedCardTransparency)).coerceIn(0.60f, 0.96f)
+        (0.76f + (0.28f - resolvedCardTransparency)).coerceIn(0.66f, 0.96f)
     }
 
     val fillBrush = when {
         isMinimal && isDark -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF171820).copy(alpha = (0.78f + surfaceAlpha).coerceAtMost(0.96f)),
-                Color(0xFF0E0F14),
-                Color(0xFF08090D)
+                Color(0xFF15171F).copy(alpha = (0.82f + surfaceAlpha * 0.5f).coerceAtMost(0.96f)),
+                Color(0xFF0E1016).copy(alpha = 0.96f),
+                Color(0xFF090A0F).copy(alpha = 0.98f)
             )
         )
         isMinimal && !isDark -> Brush.verticalGradient(
@@ -275,16 +277,16 @@ fun LiquidGlassCard(
         )
         isDark -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF202A45).copy(alpha = (surfaceAlpha + 0.34f).coerceIn(0.36f, 0.76f)),
-                Color(0xFF10182E).copy(alpha = (surfaceAlpha + 0.42f).coerceIn(0.44f, 0.82f)),
-                Color(0xFF080D1D).copy(alpha = (surfaceAlpha + 0.48f).coerceIn(0.50f, 0.86f))
+                Color(0xFF1B243B).copy(alpha = (surfaceAlpha + 0.44f).coerceIn(0.52f, 0.84f)),
+                Color(0xFF10172A).copy(alpha = (surfaceAlpha + 0.50f).coerceIn(0.58f, 0.88f)),
+                Color(0xFF090E1C).copy(alpha = (surfaceAlpha + 0.54f).coerceIn(0.64f, 0.92f))
             )
         )
         else -> Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = (surfaceAlpha + 0.08f).coerceIn(0.72f, 0.96f)),
-                Color(0xFFF4F8FF).copy(alpha = surfaceAlpha.coerceIn(0.66f, 0.92f)),
-                Color(0xFFE7EFFB).copy(alpha = (surfaceAlpha * 0.94f).coerceIn(0.60f, 0.88f))
+                Color.White.copy(alpha = (surfaceAlpha + 0.08f).coerceIn(0.76f, 0.97f)),
+                Color(0xFFF5F8FF).copy(alpha = surfaceAlpha.coerceIn(0.70f, 0.94f)),
+                Color(0xFFE9F0FA).copy(alpha = (surfaceAlpha * 0.96f).coerceIn(0.66f, 0.90f))
             )
         )
     }
@@ -362,35 +364,35 @@ fun LiquidGlassCard(
         Modifier
     }
 
-    val effectiveShadowElevation = (config.shadowElevationDp.coerceAtLeast(if (isMinimal) 4f else 12f) * (0.65f + resolvedGlow * 0.55f))
-        .coerceIn(2f, 28f)
+    val effectiveShadowElevation = (config.shadowElevationDp.coerceAtMost(10f) * (0.45f + resolvedGlow * 0.40f))
+        .coerceIn(2f, 12f)
     val shadowModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && effectiveShadowElevation > 0.5f) {
-        val glowAlpha = if (isMinimal) 0.20f else (0.24f + resolvedGlow * 0.48f).coerceIn(0.14f, 0.78f)
+        val glowAlpha = if (isMinimal) 0.16f else (0.14f + resolvedGlow * 0.24f).coerceIn(0.08f, 0.38f)
         Modifier.shadow(
             elevation = effectiveShadowElevation.dp,
             shape = shape,
-            ambientColor = if (isMinimal && configCardOverride == null) Color.Black.copy(alpha = 0.26f) else effectivePrimaryBorder.copy(alpha = glowAlpha),
-            spotColor = if (isMinimal && configCardOverride == null) Color.Black.copy(alpha = 0.28f) else effectiveSecondaryBorder.copy(alpha = glowAlpha)
+            ambientColor = if (isMinimal && configCardOverride == null) Color.Black.copy(alpha = 0.22f) else effectivePrimaryBorder.copy(alpha = glowAlpha),
+            spotColor = if (isMinimal && configCardOverride == null) Color.Black.copy(alpha = 0.24f) else effectiveSecondaryBorder.copy(alpha = glowAlpha)
         )
     } else {
         Modifier
     }
 
-    // Apple 3D Liquid Glass diagonal top-left specular refraction sheen + lower depth shading
+    // Refined iOS Liquid Glass diagonal specular sheen + subtle bottom grounding
     val specularSheenBrush = remember(isDark, isMinimal, resolvedBlur) {
         if (isDark) {
             Brush.linearGradient(
-                0.0f to Color.White.copy(alpha = if (isMinimal) 0.09f else (0.12f + resolvedBlur * 0.08f)),
-                0.38f to Color.White.copy(alpha = if (isMinimal) 0.02f else 0.03f),
-                0.75f to Color.Transparent,
-                1.0f to Color.Black.copy(alpha = 0.16f)
+                0.0f to Color.White.copy(alpha = if (isMinimal) 0.06f else (0.08f + resolvedBlur * 0.05f)),
+                0.35f to Color.White.copy(alpha = 0.018f),
+                0.72f to Color.Transparent,
+                1.0f to Color.Black.copy(alpha = 0.12f)
             )
         } else {
             Brush.linearGradient(
-                0.0f to Color.White.copy(alpha = 0.78f),
-                0.42f to Color.White.copy(alpha = 0.22f),
+                0.0f to Color.White.copy(alpha = 0.72f),
+                0.40f to Color.White.copy(alpha = 0.18f),
                 0.80f to Color.Transparent,
-                1.0f to Color(0xFF94A3B8).copy(alpha = 0.10f)
+                1.0f to Color(0xFF94A3B8).copy(alpha = 0.08f)
             )
         }
     }
@@ -398,9 +400,9 @@ fun LiquidGlassCard(
     val innerCatchlightBrush = remember(isDark, isMinimal) {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = if (isDark) (if (isMinimal) 0.16f else 0.28f) else 0.90f),
-                Color.White.copy(alpha = if (isDark) 0.04f else 0.25f),
-                Color.Black.copy(alpha = if (isDark) 0.30f else 0.08f)
+                Color.White.copy(alpha = if (isDark) (if (isMinimal) 0.12f else 0.20f) else 0.88f),
+                Color.White.copy(alpha = if (isDark) 0.03f else 0.20f),
+                Color.Black.copy(alpha = if (isDark) 0.22f else 0.06f)
             )
         )
     }
@@ -412,12 +414,12 @@ fun LiquidGlassCard(
             .background(brush = fillBrush, shape = shape)
             .background(brush = specularSheenBrush, shape = shape)
             .border(
-                width = 0.75.dp,
+                width = 0.6.dp,
                 brush = innerCatchlightBrush,
                 shape = shape
             )
             .border(
-                width = resolvedBorderThickness.dp,
+                width = resolvedBorderThickness.coerceAtMost(1.8f).dp,
                 brush = borderBrush,
                 shape = shape
             )
@@ -473,15 +475,15 @@ fun LiquidGlassPill(
 
     Row(
         modifier = modifier
-            .shadow(elevation = if (selected) 6.dp else 3.dp, shape = CircleShape)
+            .shadow(elevation = if (selected) 3.dp else 1.dp, shape = CircleShape)
             .clip(CircleShape)
             .background(Brush.verticalGradient(listOf(bgTop, bgBottom)), CircleShape)
-            .border(1.dp, borderColor, CircleShape)
+            .border(0.85.dp, borderColor, CircleShape)
             .clickable {
                 feedback.selection()
                 onClick()
             }
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {

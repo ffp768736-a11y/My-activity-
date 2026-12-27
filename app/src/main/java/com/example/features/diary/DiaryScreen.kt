@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -51,8 +52,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +74,8 @@ import com.example.core.widgets.UniversalCardLayoutItem
 import com.example.core.widgets.UniversalEditableCardHost
 import com.example.core.widgets.UniversalSectionWidgetsBlock
 import com.example.core.widgets.rememberUniversalSectionController
+import com.example.features.finance.FinanceScreen
+import com.example.features.finance.FinanceViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -78,12 +84,26 @@ private val DIARY_MOODS = listOf("Energized", "Focused", "Grateful", "Calm", "Re
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiaryScreen(
-    viewModel: DiaryViewModel
+    viewModel: DiaryViewModel,
+    financeViewModel: FinanceViewModel? = null,
+    openFinanceRequest: Boolean = false,
+    onConsumeOpenFinance: () -> Unit = {},
+    quickFinanceAction: String? = null,
+    onConsumeQuickFinanceAction: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val feedback = LocalFeedbackManager.current
+    var showFinanceMode by remember { mutableStateOf(false) }
 
-    if (uiState.isFullScreenWriting) {
+    LaunchedEffect(openFinanceRequest, quickFinanceAction) {
+        if (openFinanceRequest || quickFinanceAction != null) {
+            showFinanceMode = true
+            viewModel.setShowDreamGoalsSection(false)
+            if (openFinanceRequest) onConsumeOpenFinance()
+        }
+    }
+
+    if (uiState.isFullScreenWriting && !showFinanceMode) {
         FullScreenDiaryWriter(
             uiState = uiState,
             viewModel = viewModel,
@@ -92,20 +112,52 @@ fun DiaryScreen(
         return
     }
 
-    val showDreamGoals = uiState.dreamGoalsFilter.showDreamGoalsSection
+    val showDreamGoals = !showFinanceMode && uiState.dreamGoalsFilter.showDreamGoalsSection
 
     val headerSwitcher: @Composable () -> Unit = {
         DiaryModeSwitcher(
+            showFinance = showFinanceMode,
             showDreamGoals = showDreamGoals,
             dreamGoalsCount = uiState.dreamGoals.size,
-            onSelectMode = { dreamMode ->
+            onOpenFinance = {
                 feedback.selection()
-                viewModel.setShowDreamGoalsSection(dreamMode)
+                if (showFinanceMode) {
+                    showFinanceMode = false
+                    viewModel.setShowDreamGoalsSection(false)
+                } else {
+                    showFinanceMode = true
+                    viewModel.setShowDreamGoalsSection(false)
+                }
+            },
+            onOpenDreamGoals = {
+                feedback.selection()
+                showFinanceMode = false
+                viewModel.setShowDreamGoalsSection(!showDreamGoals)
+            },
+            onBackToJournal = {
+                feedback.selection()
+                showFinanceMode = false
+                viewModel.setShowDreamGoalsSection(false)
             }
         )
     }
 
+    if (showFinanceMode && financeViewModel != null) {
+        BackHandler {
+            showFinanceMode = false
+            viewModel.setShowDreamGoalsSection(false)
+        }
+        FinanceScreen(
+            viewModel = financeViewModel,
+            quickTriggerAction = quickFinanceAction,
+            onConsumeQuickAction = onConsumeQuickFinanceAction,
+            headerContent = headerSwitcher
+        )
+        return
+    }
+
     if (showDreamGoals) {
+        BackHandler { viewModel.setShowDreamGoalsSection(false) }
         DreamGoalsSection(
             uiState = uiState,
             viewModel = viewModel,
@@ -680,29 +732,46 @@ private fun FullScreenDiaryWriter(
 
 @Composable
 private fun DiaryModeSwitcher(
+    showFinance: Boolean,
     showDreamGoals: Boolean,
     dreamGoalsCount: Int,
-    onSelectMode: (Boolean) -> Unit
+    onOpenFinance: () -> Unit,
+    onOpenDreamGoals: () -> Unit,
+    onBackToJournal: () -> Unit
 ) {
-    LiquidGlassCard {
+    LiquidGlassCard(contentPadding = 8.dp) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (showFinance || showDreamGoals) {
+                IconButton(
+                    onClick = onBackToJournal,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("diary_back_to_journal_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back to Diary Journal",
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
             LiquidGlassPill(
-                label = "Daily Journal",
-                selected = !showDreamGoals,
-                onClick = { onSelectMode(false) },
-                icon = Icons.Rounded.Book,
+                label = "Finance",
+                selected = showFinance,
+                onClick = onOpenFinance,
+                icon = Icons.Rounded.AccountBalanceWallet,
                 modifier = Modifier
                     .weight(1f)
-                    .testTag("diary_tab_journal")
+                    .testTag("diary_tab_finance")
             )
             LiquidGlassPill(
                 label = if (dreamGoalsCount > 0) "Dream Goals ($dreamGoalsCount)" else "Dream Goals",
                 selected = showDreamGoals,
-                onClick = { onSelectMode(true) },
+                onClick = onOpenDreamGoals,
                 icon = Icons.Rounded.AutoAwesome,
                 modifier = Modifier
                     .weight(1f)
